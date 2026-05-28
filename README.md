@@ -194,10 +194,6 @@ vbsec is a reference scanner. It catches common AI-generated code mistakes, but:
 
 Use vbsec as a **first line of defense**, not as proof of security.
 
-## License & Acknowledgments
+## License
 
 Released under the [MIT License](LICENSE).
-
-Built on the security expertise of [SePay](https://sepay.vn) and [123HOST](https://123host.vn) — two Vietnamese fintech and hosting companies that operate production systems under real-world threat conditions.
-
-© 2026 Bùi Tấn Việt & Phan Quốc Hiên.

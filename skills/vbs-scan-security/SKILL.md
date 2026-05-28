@@ -6,7 +6,7 @@ userInvocable: true
 
 # vbsec — Security Scanner cho Vibe Coders
 
-Quét lỗ hổng bảo mật cho code do AI sinh ra (vibe code). Bộ skill này check 32 lỗi bảo mật phổ biến nhất của vibe code (bao gồm cả lớp bảo mật ứng dụng LLM và IaC/CI), kế thừa kiến trúc SMALL/LARGE mode từ bộ rule production của SePay, tổng quát hóa cross-language (mặc định) + chuyên sâu cho Go/PHP/TypeScript/Python/.NET.
+Quét lỗ hổng bảo mật cho code do AI sinh ra (vibe code). Bộ skill này check 32 lỗi bảo mật phổ biến nhất của vibe code (bao gồm cả lớp bảo mật ứng dụng LLM và IaC/CI), kế thừa kiến trúc SMALL/LARGE mode, tổng quát hóa cross-language (mặc định) + chuyên sâu cho Go/PHP/TypeScript/Python/.NET.
 
 > Public repo: https://github.com/giangnvh/vbsec
 > License: MIT (sẽ chốt khi public)

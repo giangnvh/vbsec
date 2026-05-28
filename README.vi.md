@@ -194,10 +194,6 @@ vbsec là một trình quét tham khảo. Skill bắt được những lỗi ph�
 
 Hãy dùng vbsec như **lớp phòng thủ đầu tiên**, không phải bằng chứng về tính an toàn của hệ thống.
 
-## Giấy phép & Ghi nhận
+## Giấy phép
 
 Phát hành theo [MIT License](LICENSE).
-
-Được xây dựng trên kinh nghiệm bảo mật của [SePay](https://sepay.vn) và [123HOST](https://123host.vn) — hai doanh nghiệp Việt Nam trong lĩnh vực fintech và hosting, vận hành hệ thống production dưới các điều kiện đe doạ thực tế.
-
-© 2026 Bùi Tấn Việt & Phan Quốc Hiên.
