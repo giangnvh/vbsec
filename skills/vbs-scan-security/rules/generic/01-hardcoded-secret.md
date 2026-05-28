@@ -17,6 +17,8 @@ Khóa API / mật khẩu DB / token nhúng thẳng vào source code hoặc commi
 - Secret trong file đã được commit hoặc sắp commit (staged)
 - Secret là **live/production** (không phải test/sandbox key)
 - Bao gồm cả file `.env`, `config.yaml`, `settings.py`, `*.config.js` — bất kỳ file nào không trong `.gitignore`
+- **Secret lộ trong code client-side / bundle**: biến môi trường tiền tố `NEXT_PUBLIC_`, `VITE_`, `REACT_APP_`, `EXPO_PUBLIC_`, `PUBLIC_` chứa secret thật (server key) → **được nhúng thẳng vào JS bundle gửi tới browser**, ai mở DevTools cũng thấy
+- **Secret còn trong git history** dù đã xóa ở HEAD (history giữ lại — vẫn lộ, vẫn phải rotate)
 
 ## Khi nào HIGH (giảm cấp)
 
@@ -31,7 +33,10 @@ Khóa API / mật khẩu DB / token nhúng thẳng vào source code hoặc commi
    - File đó có trong `.gitignore` không? (`cat .gitignore | grep -E "\.env|secret|credential"`)
    - Value là placeholder hay key thật? (Key thật thường: `sk_live_...`, `AKIA...`, `ghp_...`, `xoxb-...`, length >20, chứa entropy cao)
    - File có history commit nào không? (`git log --all --full-history -- <file>`)
-3. **Trace**: secret này có được dùng đúng cách không? Có log ra response/error không? (rule cross-check với `VERBOSE-ERROR-DEBUG-MODE`)
+3. **Entropy check (bắt secret KHÔNG theo prefix nổi tiếng)**: với chuỗi gán cho biến tên nhạy cảm (`secret`, `token`, `key`, `password`), ước lượng **Shannon entropy**. Chuỗi ≥20 ký tự, entropy cao (≥4.0 bit/ký tự, trộn hoa/thường/số), không phải từ tiếng Anh/placeholder → nhiều khả năng là secret thật. Đây là cách bắt key custom (DB password, internal HMAC key) mà regex prefix bỏ sót.
+4. **Git history (khi là git repo)**: secret xóa khỏi HEAD vẫn nằm trong history → vẫn lộ. Quét history cho file/blob nhạy cảm (xem patterns) và **luôn khuyến nghị rotate**, không chỉ xóa file.
+5. **Client-side exposure**: nếu secret nằm trong file frontend (React/Vue/Next/Vite) hoặc có tiền tố public (`NEXT_PUBLIC_`/`VITE_`/`REACT_APP_`) → secret bị bundle gửi tới browser. Phân biệt: key *cố ý* public (publishable key `pk_...`, Firebase web config) là OK; server secret (`sk_...`, DB pass, service-role key) thì CRITICAL.
+6. **Trace**: secret này có được dùng đúng cách không? Có log ra response/error không? (rule cross-check với `VERBOSE-ERROR-DEBUG-MODE`)
 
 ## Search patterns (gợi ý — KHÔNG chạy literal, dùng Grep tool)
 
@@ -68,10 +73,20 @@ SECRET_KEY\s*=\s*["'][^"']+["']
 # (loại trừ ${VAR} substitution patterns)
 ```
 
+### Lộ ra client-side bundle (server secret tiền tố public)
+
+```
+(NEXT_PUBLIC_|VITE_|REACT_APP_|EXPO_PUBLIC_|PUBLIC_)[A-Z_]*(SECRET|KEY|TOKEN|PASSWORD|SERVICE_ROLE)
+# Server key trong file frontend (src/, components/, pages/, app/)
+(sk_live_|sk-|AKIA|service_role|SUPABASE_SERVICE)   # trong file .jsx/.tsx/.vue/.svelte
+```
+
 ### Trong git history
 
 ```bash
 git log --all --pretty=format: --name-only | sort -u | grep -E "\.env$|secrets?\.ya?ml$|credentials?\."
+# Quét nội dung blob trong history (secret đã xóa ở HEAD vẫn còn):
+git log -p --all -S 'sk_live_' -- . | head    # -S = pickaxe theo chuỗi
 ```
 
 ## Examples
@@ -102,6 +117,13 @@ services:
 $config['db_password'] = 'P@ssw0rd!Real';
 ```
 
+```javascript
+// next.config.js / component — server secret bị nhúng vào bundle client
+// NEXT_PUBLIC_* được inline vào JS gửi tới browser
+const supabase = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY);
+// service_role key cho phép bypass RLS → ai mở DevTools cũng có toàn quyền DB
+```
+
 ### NOT critical — không flag (hoặc downgrade)
 
 ```python
@@ -117,6 +139,13 @@ const apiKey = process.env.OPENAI_KEY || "your-key-here";
 ```yaml
 # config.yaml — uses env var substitution
 api_key: ${OPENAI_KEY}
+```
+
+```javascript
+// Publishable key CỐ Ý public — không flag (hoặc LOW)
+// Stripe pk_, Firebase web config, Supabase anon key được thiết kế để lộ ra client
+const stripe = Stripe("pk_live_xxx");          // publishable, không phải sk_
+const supabase = createClient(url, ANON_PUBLIC_KEY);  // anon key + RLS bật
 ```
 
 ```python

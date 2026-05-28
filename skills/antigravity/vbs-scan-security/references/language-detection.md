@@ -102,4 +102,4 @@ LLM agent dùng Grep/Glob để count files (không cần chạy Python literal)
 - **Monorepo** (vd: `apps/web` Next.js + `apps/api` Go): detect theo scope hiện tại. Nếu scope chỉ touch 1 sub-folder → detect theo sub-folder.
 - **Generated files** (vd: `.pb.go`, `*_pb2.py`): vẫn count nhưng note trong report nếu chiếm >50%.
 - **Test files**: count bình thường. Rule generic vẫn áp dụng (test code lộ secret cũng nguy hiểm).
-- **Config files** (`.yaml`, `.json`, `.toml`, `Dockerfile`): KHÔNG count vào language stats nhưng vẫn scan bằng rules cụ thể (HARDCODED-SECRET, VERBOSE-ERROR-DEBUG-MODE applies cho config).
+- **Config / IaC files** (`.yaml`, `.json`, `.toml`, `Dockerfile`, `docker-compose*.yml`, `*.tf`, `.github/workflows/*.yml`, k8s manifests): KHÔNG count vào language stats nhưng vẫn scan bằng rules cụ thể: `HARDCODED-SECRET`, `VERBOSE-ERROR-DEBUG-MODE`, và đặc biệt **`IAC-MISCONFIG` (32)** cho Dockerfile/compose/Terraform/GitHub Actions/k8s. `SECURITY-HEADERS` (27) áp cho config reverse-proxy (nginx) nếu có.

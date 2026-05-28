@@ -26,7 +26,7 @@ Cảm ơn bạn quan tâm tới vbsec! Tài liệu này hướng dẫn workflow 
 # Fork repo trên GitHub trước, rồi:
 git clone git@github.com:<your-username>/vbsec.git ~/vbsec-dev
 cd ~/vbsec-dev
-git remote add upstream https://github.com/tanviet12/vbsec.git
+git remote add upstream https://github.com/giangnvh/vbsec.git
 
 # Symlink folder skill vào Claude Code để edit là test ngay
 mkdir -p ~/.claude/skills
@@ -152,13 +152,16 @@ grep -rE 'res\.redirect\(req\.(query|body|params)' src/
 
 ### 3. Update các file phụ thuộc
 
+> Lưu ý: OPEN-REDIRECT dưới đây chỉ là ví dụ minh họa — nó đã có sẵn là **rule 24**. Rule mới thật sự sẽ lấy số kế tiếp (hiện tại là **33**).
+
 | File | Cần làm gì |
 |---|---|
-| [`skill/SKILL.md`](../../skill/SKILL.md) | Thêm row vào bảng "21 rules generic" ở Step 4 (đổi thành "22 rules") |
-| [`docs/vi/rules.md`](rules.md) | Thêm section `### Rule 22 — OPEN-REDIRECT` |
+| [`SKILL.md`](../../skills/vbs-scan-security/SKILL.md) | Thêm row vào bảng "32 rules generic" ở Step 4 (đổi thành "33 rules") |
+| [`docs/vi/rules.md`](rules.md) | Thêm section `### Rule 33 — <NEW-RULE>` |
 | [`docs/en/rules.md`](../en/rules.md) | Thêm tương ứng |
-| [`README.vi.md`](../../README.vi.md) | Update danh sách 21 → 22 (cả bảng) |
-| [`README.en.md`](../../README.en.md) | Update tương ứng |
+| [`README.vi.md`](../../README.vi.md) | Update bảng rule (32 → 33) |
+| [`README.md`](../../README.md) | Update tương ứng |
+| [`references/sub-agent-prompts.md`](../../skills/vbs-scan-security/references/sub-agent-prompts.md) | Thêm vào list rule + dòng severity-cap |
 
 ### 4. Test
 
@@ -233,8 +236,8 @@ grep -rE 'find_by_sql.*#\{' app/
 
 | File | Cần làm gì |
 |---|---|
-| [`skill/references/language-detection.md`](../../skill/references/language-detection.md) | Thêm Ruby vào Phase 1 table (extension `.rb`, file `Gemfile`) |
-| [`skill/SKILL.md`](../../skill/SKILL.md) | Dòng "Phase 1 hiện hỗ trợ chuyên sâu: `go`, `php`" → thêm `ruby` |
+| [`references/language-detection.md`](../../skills/vbs-scan-security/references/language-detection.md) | Thêm Ruby vào Phase table (extension `.rb`, file `Gemfile`) |
+| [`SKILL.md`](../../skills/vbs-scan-security/SKILL.md) | Dòng "Hiện hỗ trợ chuyên sâu" → thêm `ruby` |
 | [`docs/vi/rules.md`](rules.md) | Cập nhật cột "Specialization" cho rule có override Ruby |
 | [`docs/en/rules.md`](../en/rules.md) | Tương ứng |
 | [`README.{vi,en}.md`](../../README.vi.md) | Update Roadmap (đánh dấu Ruby done) |
@@ -418,4 +421,4 @@ A: Đó là minh họa cho LLM hiểu, KHÔNG phải lệnh execute. Skill dùng
 A: Không. Bảng đó là source of truth — Claude Code đọc SKILL.md để biết apply rule nào.
 
 **Q: Còn câu hỏi khác?**
-A: Mở [issue](https://github.com/tanviet12/vbsec/issues) hoặc discussion trên GitHub.
+A: Mở [issue](https://github.com/giangnvh/vbsec/issues) hoặc discussion trên GitHub.

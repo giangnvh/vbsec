@@ -18,10 +18,12 @@ Codex CLI và Antigravity (tại thời điểm này) chưa có cơ chế cho sk
 
 Đọc tất cả rule files vào context **1 lần ở đầu workflow** để tránh re-read mỗi chunk:
 
-1. Generic rules: `rules/generic/01-*.md` … `rules/generic/21-*.md` (21 files)
+1. Generic rules: `rules/generic/01-*.md` … `rules/generic/32-*.md` (32 files)
 2. Language overlay (nếu `$OVERLAY_AVAILABLE`): `rules/languages/$PRIMARY_LANG/*.md`
 
 Ghi nhớ rule IDs nào đã được override bởi overlay.
+
+> **Lợi thế sequential:** vì CÙNG 1 agent xử lý tuần tự mọi chunk (giữ context xuyên suốt), taint xuyên chunk được xử lý tự nhiên tốt hơn parallel mode — khi gặp sink nhận data từ helper ở chunk đã quét trước, agent vẫn nhớ nguồn. Không cần symbol index riêng, nhưng nếu sink nhận data từ chunk CHƯA quét, ghi nhận để verify ở Step L5.
 
 ### Step L2 — Setup workspace
 
@@ -62,10 +64,10 @@ For mỗi `chunk` trong `chunks` (theo thứ tự, không parallel):
        - Dùng read tool để xem full function/context
        - Apply L1-L4 data flow analysis (xem [`../references/data-flow-classification.md`](../references/data-flow-classification.md))
        - Quyết định: vulnerability thật hay false positive?
-   - Collect findings: `(file, line, rule_id, severity, issue, fix, context)`
+   - Collect findings: `(file, line, rule_id, severity, confidence, issue, fix, context)` — `confidence` (high/medium/low) tách biệt severity (xem [`../references/output-format.md`](../references/output-format.md))
 
 4. **Rule ID discipline (BẮT BUỘC):**
-   - **Chỉ dùng 21 canonical rule IDs**. KHÔNG tự bịa rule mới.
+   - **Chỉ dùng 32 canonical rule IDs**. KHÔNG tự bịa rule mới.
    - 1 dòng code dính 2 rule → tạo **2 finding riêng biệt**, mỗi cái 1 `rule_id`.
 
 5. **Write chunk findings** vào `.vbsec-tmp/findings-<slug>.md`:
@@ -82,7 +84,7 @@ For mỗi `chunk` trong `chunks` (theo thứ tự, không parallel):
 Đọc tất cả `.vbsec-tmp/findings-*.md`:
 
 1. **Parse** mỗi file thành list findings (file/line/rule_id/severity/issue/fix/context)
-2. **Validate rule_ids**: mọi finding phải có `rule_id` trong 21 canonical IDs.
+2. **Validate rule_ids**: mọi finding phải có `rule_id` trong 32 canonical IDs.
 3. **Dedup**: key = `(file, line, rule_id)`. Giữ entry có severity cao nhất. Nếu tie, giữ entry có `context` dài hơn.
    - **Lưu ý:** dedup key có `rule_id` → 1 vị trí (file:line) dính 2 rule khác nhau (vd IDOR + RACE) sẽ là 2 entry riêng, KHÔNG dedup.
 4. **Collect NOT_MAPPED**: nếu có, note ở cuối main report (giúp roadmap future rules).

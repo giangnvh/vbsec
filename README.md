@@ -27,11 +27,6 @@ vbsec has been exercised against intentionally vulnerable open-source training a
 
 Generic rules apply to every language. Specialized rule overlays exist for Go, PHP, TypeScript/JavaScript, and Python, covering common frameworks: React, Vue, Angular, Express, NestJS, Next.js, Django, Flask, FastAPI, SQLAlchemy, Sequelize, Prisma, and Mongoose. Additional language overlays are on the roadmap.
 
-## Authors
-
-- **Bùi Tấn Việt** — CEO, [SePay](https://sepay.vn) & [123HOST](https://123host.vn)
-- **Phan Quốc Hiên** — CTO, [SePay](https://sepay.vn) & [123HOST](https://123host.vn)
-
 ## How it works
 
 vbsec is engineered around a small set of design choices that distinguish it from conventional pattern scanners.
@@ -62,7 +57,7 @@ vbsec ships three variants from a single source of truth:
 | OpenAI Codex CLI | `skills/codex/vbs-scan-security/` | `~/.agents/skills/vbs-scan-security` | Sequential chunking |
 | Google Antigravity | `skills/antigravity/vbs-scan-security/` | `~/.gemini/antigravity/skills/vbs-scan-security` | Sequential chunking |
 
-All three share the same 21 rules, language overlays, i18n strings, and output format. Findings are identical; only execution strategy differs. Sequential variants are ~3× slower wall-clock than Claude Code's parallel mode on large repositories, but produce the same JSON summary and the same Markdown report.
+All three share the same 32 rules, language overlays, i18n strings, and output format. Findings are identical; only execution strategy differs. Sequential variants are ~3× slower wall-clock than Claude Code's parallel mode on large repositories, but produce the same JSON summary and the same Markdown report.
 
 Contributors: edit rules in `skills/vbs-scan-security/` (the canonical Claude folder), then run `./scripts/sync-skills.sh` to propagate to the Codex and Antigravity variants. Platform-specific files (`SKILL.md`, `workflows/large-review*.md`) are hand-maintained.
 
@@ -71,7 +66,7 @@ Contributors: edit rules in `skills/vbs-scan-security/` (the canonical Claude fo
 vbsec auto-detects every supported platform you have installed and wires up the skill. Run:
 
 ```bash
-git clone https://github.com/tanviet12/vbsec ~/vbsec
+git clone https://github.com/giangnvh/vbsec ~/vbsec
 cd ~/vbsec
 ./scripts/install.sh         # auto-detect, install for what's present
 ./scripts/install.sh --all   # force install for all 3 platforms regardless
@@ -157,8 +152,19 @@ See [docs/en/usage.md](docs/en/usage.md) for all options including `staged`, sin
 | 19 | `RACE-CONDITION` | HIGH | — |
 | 20 | `OUTDATED-DEPENDENCY` | HIGH | — |
 | 21 | `COMMAND-INJECTION` | CRITICAL | go, php, typescript |
+| 22 | `SSTI` | CRITICAL | — |
+| 23 | `NOSQL-INJECTION` | CRITICAL | — |
+| 24 | `OPEN-REDIRECT` | HIGH | — |
+| 25 | `XXE` | CRITICAL | — |
+| 26 | `INSECURE-COOKIE` | HIGH | — |
+| 27 | `SECURITY-HEADERS` | MEDIUM | — |
+| 28 | `WEAK-CRYPTO` | HIGH | — |
+| 29 | `PROTOTYPE-POLLUTION` | HIGH | — |
+| 30 | `PROMPT-INJECTION` | HIGH | — |
+| 31 | `INSECURE-LLM-OUTPUT` | CRITICAL | — |
+| 32 | `IAC-MISCONFIG` | CRITICAL | — |
 
-The list currently contains 21 rules and will continue to expand.
+The list currently contains 32 rules and will continue to expand. Rules 30–31 cover **LLM application security** (OWASP LLM Top 10) and rule 32 covers **Infrastructure-as-Code / CI** misconfiguration — both increasingly relevant to AI-generated projects.
 
 ## Documentation
 
@@ -166,6 +172,7 @@ The list currently contains 21 rules and will continue to expand.
 - [Usage](docs/en/usage.md)
 - [Full rule catalog](docs/en/rules.md)
 - [Contributing](docs/en/contributing.md)
+- [Changelog](CHANGELOG.md)
 
 ## Roadmap
 
@@ -173,8 +180,9 @@ The list currently contains 21 rules and will continue to expand.
 - v0.2 — TypeScript/JavaScript specialization (Sequelize/Prisma/Mongoose, React/Vue/Angular, Express/NestJS/Next.js) ✅
 - v0.3 — Default scope changed to full-repo, persistent reports, verbose per-finding explanations ✅
 - v0.4 — Python specialization (SQLAlchemy/Django ORM SQLi, pickle/yaml deserialization RCE, Werkzeug debugger, FastAPI/Flask/Django CSRF + CORS, PyJWT algorithms, subprocess shell=True) ✅
-- v0.5 (current) — Multi-platform support: OpenAI Codex CLI + Google Antigravity (sequential LARGE mode, shared rule set, `install.sh` + `sync-skills.sh`) ✅
-- v0.6+ — Ruby, Java, Rust — community-driven
+- v0.5 — Multi-platform support: OpenAI Codex CLI + Google Antigravity (sequential LARGE mode, shared rule set, `install.sh` + `sync-skills.sh`) ✅
+- v0.6 (current) — .NET/C# specialization · +11 rules (SSTI, NoSQL injection, Open Redirect, XXE, Insecure Cookie, Security Headers, Weak Crypto, Prototype Pollution, **LLM prompt injection + insecure output**, IaC misconfig) · SARIF output · per-finding confidence · `.vbsecignore` suppression · live dependency scanners (osv-scanner/npm audit/pip-audit) · cross-chunk taint stitching ✅ — full detail in [CHANGELOG.md](CHANGELOG.md)
+- v0.7+ — Ruby, Java, Rust language overlays — community-driven
 
 ## Disclaimer
 

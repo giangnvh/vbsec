@@ -18,7 +18,9 @@ Vibe coder hay copy code JWT mẫu, để default secret, không khai báo cụ 
 - `jwt.verify(token, secret)` không truyền `algorithms` (một số lib default cho phép none)
 - JWT secret hardcoded yếu: `"secret"`, `"changeme"`, `"jwt"`, độ dài < 32 bytes
 - Env var có default yếu: `JWT_SECRET = os.environ.get("JWT_SECRET", "secret")`
-- Algorithm confusion: server config HS256 nhưng cũng accept RS256 (hoặc ngược lại) — cho phép key confusion attack
+- **Algorithm confusion RS256→HS256**: server cấu hình verify RS256 (chữ ký bất đối xứng) nhưng không khóa cứng `algorithms`. Attacker đổi header sang `HS256` và ký token bằng chính **RSA public key** (vốn ai cũng biết) làm HMAC secret. Verify naive dùng public key làm khóa HS → **token giả qua mặt**.
+- **`kid` header injection**: giá trị `kid` (key id) trong header JWT được dùng để **tra DB / đọc file** chọn khóa, mà không sanitize → SQLi (`kid: "x' UNION SELECT 'key'--"`), path traversal (`kid: "../../dev/null"` → khóa rỗng → ký được token), hoặc trỏ tới khóa đoán được.
+- **`jku`/`x5u`/`jwk` header injection**: server fetch khóa verify từ URL trong header (`jku`) hoặc nhúng khóa trong header (`jwk`) mà không allowlist → attacker cấp khóa của mình → ký token tùy ý.
 
 ## Khi nào HIGH (giảm cấp)
 
@@ -35,8 +37,12 @@ Vibe coder hay copy code JWT mẫu, để default secret, không khai báo cụ 
 3. **Trace secret**:
    - Đến từ env var? Default value là gì?
    - Hardcoded? Length? Entropy?
-4. **Check expiration**: `expiresIn`, `exp` claim có set không?
-5. **Algorithm confusion**: server verify dùng cùng secret cho cả HS và RS? Đây là vuln nguy hiểm — RS public key dùng làm HS secret.
+4. **Check expiration**: `expiresIn`, `exp` claim có set không? Verify có **enforce `exp`** (reject token hết hạn) hay chỉ decode? Token không expire = bị đánh cắp 1 lần dùng mãi mãi.
+5. **Algorithm confusion**: server verify dùng cùng secret cho cả HS và RS? Đây là vuln nguy hiểm — RS public key dùng làm HS secret. Cờ đỏ: callback trả khóa **không kiểm tra `t.Method`/`alg`** trước.
+6. **Header injection**: khóa verify được chọn theo header do client gửi?
+   - `kid` → có ghép vào SQL query / đường dẫn file không? (sanitize chưa?)
+   - `jku`/`x5u` → server có fetch URL từ header không? Có allowlist host không?
+   - `jwk` → server có dùng khóa nhúng trong chính token không? (luôn sai)
 
 ## Search patterns (gợi ý — KHÔNG chạy literal, dùng Grep tool)
 
@@ -77,6 +83,16 @@ process\.env\.JWT_SECRET\s*\|\|\s*["']    # default fallback
 os\.environ\.get\s*\(\s*["']JWT_SECRET["']\s*,\s*["']
 ```
 
+### Header injection (kid / jku / jwk)
+
+```
+header\s*\[\s*["']kid["']\s*\]            # kid lấy từ token
+\.kid\b                                    # dùng kid để chọn key
+(query|execute|raw)\s*\([^)]*kid          # kid ghép vào SQL
+(readFile|open|fs\.)\s*\([^)]*kid          # kid ghép vào path
+jku|x5u|["']jwk["']                         # fetch/nhúng key từ header
+```
+
 ## Examples
 
 ### CRITICAL — flag
@@ -111,6 +127,22 @@ jwt.encode({'user': uid}, JWT_SECRET, algorithm='HS256')
 token, _ := jwt.Parse(tokenString, func(t *jwt.Token) (interface{}, error) {
     return []byte(secret), nil   // accept bất kỳ alg, RS256 attack qua đây
 })
+```
+
+```javascript
+// kid injection — ghép kid (từ token header) vào SQL chọn khóa
+const { kid } = jwt.decode(token, { complete: true }).header;   // L1 từ header
+const row = db.query(`SELECT secret FROM keys WHERE kid = '${kid}'`);  // SQLi
+const payload = jwt.verify(token, row.secret);
+// Exploit: kid = "' UNION SELECT 'attacker-known-key' --" → ký token bằng khóa biết trước
+```
+
+```python
+# jku injection — fetch key từ URL trong header, không allowlist
+header = jwt.get_unverified_header(token)
+jwks = requests.get(header["jku"]).json()      # attacker control URL → cấp key của họ
+key = jwks["keys"][0]
+jwt.decode(token, key, algorithms=["RS256"])
 ```
 
 ### NOT critical — không flag
@@ -154,8 +186,10 @@ token, err := jwt.Parse(tokenString, func(t *jwt.Token) (interface{}, error) {
 3. **Lưu secret trong env / secret manager** (xem rule `01-hardcoded-secret`)
 4. **Dùng asymmetric** (RS256 / ES256) nếu có nhiều service verify — private key chỉ ở auth service
 5. **Set expiration ngắn** (`expiresIn: '15m'`) + dùng refresh token
-6. **Verify mọi claim quan trọng** (`exp`, `iat`, `aud`, `iss`)
+6. **Verify mọi claim quan trọng** (`exp`, `iat`, `aud`, `iss`) — và **enforce** (reject khi `exp` đã qua), không chỉ decode
 7. **Đừng dùng** `jwt.decode()` cho authorization — chỉ verify
+8. **`kid`**: KHÔNG ghép `kid` vào SQL/đường dẫn. Tra khóa qua map cố định / parameterized query với allowlist `kid`
+9. **`jku`/`x5u`/`jwk`**: KHÔNG fetch hay tin khóa từ header do client gửi. Khóa verify phải từ JWKS endpoint **hardcode/allowlist** phía server
 
 ## Cross-references
 

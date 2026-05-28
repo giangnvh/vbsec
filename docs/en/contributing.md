@@ -26,7 +26,7 @@ Thanks for your interest in vbsec! This guide covers the workflow for adding new
 # Fork the repo on GitHub first, then:
 git clone git@github.com:<your-username>/vbsec.git ~/vbsec-dev
 cd ~/vbsec-dev
-git remote add upstream https://github.com/tanviet12/vbsec.git
+git remote add upstream https://github.com/giangnvh/vbsec.git
 
 # Symlink the skill folder so edits are testable immediately
 mkdir -p ~/.claude/skills
@@ -152,13 +152,16 @@ grep -rE 'res\.redirect\(req\.(query|body|params)' src/
 
 ### 3. Update dependent files
 
+> Note: OPEN-REDIRECT below is illustrative only — it already ships as **rule 24**. A genuinely new rule would take the next free number (currently **33**).
+
 | File | What to do |
 |---|---|
-| [`skill/SKILL.md`](../../skill/SKILL.md) | Add a row to the rules table in Step 4 (renumber from "21 rules" to "22 rules") |
-| [`docs/vi/rules.md`](../vi/rules.md) | Add a `### Rule 22 — OPEN-REDIRECT` section |
+| [`SKILL.md`](../../skills/vbs-scan-security/SKILL.md) | Add a row to the rules table in Step 4 (renumber from "32 rules" to "33 rules") |
+| [`docs/vi/rules.md`](../vi/rules.md) | Add a `### Rule 33 — <NEW-RULE>` section |
 | [`docs/en/rules.md`](rules.md) | Same |
-| [`README.vi.md`](../../README.vi.md) | Update the 21→22 list (the table) |
-| [`README.en.md`](../../README.en.md) | Same |
+| [`README.vi.md`](../../README.vi.md) | Update the rules table (32→33) |
+| [`README.md`](../../README.md) | Same |
+| [`references/sub-agent-prompts.md`](../../skills/vbs-scan-security/references/sub-agent-prompts.md) | Add to the numbered rule list + severity-cap line |
 
 ### 4. Test
 
@@ -233,8 +236,8 @@ grep -rE 'find_by_sql.*#\{' app/
 
 | File | What to do |
 |---|---|
-| [`skill/references/language-detection.md`](../../skill/references/language-detection.md) | Add Ruby to the Phase 1 table (extension `.rb`, file `Gemfile`) |
-| [`skill/SKILL.md`](../../skill/SKILL.md) | The line "Phase 1 hiện hỗ trợ chuyên sâu: `go`, `php`" — add `ruby` |
+| [`references/language-detection.md`](../../skills/vbs-scan-security/references/language-detection.md) | Add Ruby to the Phase table (extension `.rb`, file `Gemfile`) |
+| [`SKILL.md`](../../skills/vbs-scan-security/SKILL.md) | The "Hiện hỗ trợ chuyên sâu" line — add `ruby` |
 | [`docs/vi/rules.md`](../vi/rules.md) | Update the "Specialization" column for rules with Ruby override |
 | [`docs/en/rules.md`](rules.md) | Same |
 | [`README.{vi,en}.md`](../../README.en.md) | Update Roadmap (mark Ruby done) |
@@ -417,4 +420,4 @@ A: They're illustrative for the LLM, NOT commands to execute. The skill uses Cla
 A: No. That table is the source of truth — Claude Code reads SKILL.md to know which rules to apply.
 
 **Q: Any other questions?**
-A: Open an [issue](https://github.com/tanviet12/vbsec/issues) or a discussion on GitHub.
+A: Open an [issue](https://github.com/giangnvh/vbsec/issues) or a discussion on GitHub.

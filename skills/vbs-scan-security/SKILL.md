@@ -6,9 +6,9 @@ userInvocable: true
 
 # vbsec — Security Scanner cho Vibe Coders
 
-Quét lỗ hổng bảo mật cho code do AI sinh ra (vibe code). Bộ skill này check 21 lỗi bảo mật phổ biến nhất của vibe code, kế thừa kiến trúc SMALL/LARGE mode từ bộ rule production của SePay, tổng quát hóa cross-language (mặc định) + chuyên sâu cho Go/PHP (phase 1).
+Quét lỗ hổng bảo mật cho code do AI sinh ra (vibe code). Bộ skill này check 32 lỗi bảo mật phổ biến nhất của vibe code (bao gồm cả lớp bảo mật ứng dụng LLM và IaC/CI), kế thừa kiến trúc SMALL/LARGE mode từ bộ rule production của SePay, tổng quát hóa cross-language (mặc định) + chuyên sâu cho Go/PHP/TypeScript/Python/.NET.
 
-> Public repo: https://github.com/tanviet12/vbsec
+> Public repo: https://github.com/giangnvh/vbsec
 > License: MIT (sẽ chốt khi public)
 
 ## Invocation
@@ -92,7 +92,7 @@ Tham khảo chi tiết: [`references/data-flow-classification.md`](references/da
 │   review.md            review.md                                     │
 │                                                                      │
 │   Both apply:                                                        │
-│     - rules/generic/*.md (21 rules, luôn chạy)                       │
+│     - rules/generic/*.md (32 rules, luôn chạy)                       │
 │     - rules/languages/<detected>/*.md (override nếu trùng tên)       │
 │                  ↓                                                   │
 │  [Step 4] Generate report                                            │
@@ -172,11 +172,19 @@ esac
 # 4) Strip noise (double-protect — vd git ls-files có thể trả file ở submodule vendored)
 FILES=$(echo "$FILES" | grep -vE '(^|/)(node_modules|vendor|dist|build|\.next|\.nuxt|target|\.venv|__pycache__|\.git|vbsec-reports)/' || true)
 
-# 5) Prepare save location (v0.3+)
+# 5) Prepare save location (v0.3+ md, v0.6+ sarif)
 TIMESTAMP=$(date +"%Y-%m-%d-%H%M%S")
 REPORT_DIR="vbsec-reports"
 REPORT_FILE="${REPORT_DIR}/scan-${TIMESTAMP}.md"
+SARIF_FILE="${REPORT_DIR}/scan-${TIMESTAMP}.sarif"
 mkdir -p "${REPORT_DIR}"
+# SARIF mặc định bật; tắt bằng arg --no-sarif
+WRITE_SARIF=true
+echo "$ARGS" | grep -q -- '--no-sarif' && WRITE_SARIF=false
+
+# 5b) Load suppression file (.vbsecignore) nếu có (v0.6+)
+VBSECIGNORE=""
+[ -f .vbsecignore ] && VBSECIGNORE=".vbsecignore"
 
 # 6) Check .gitignore (chỉ relevant nếu là git repo)
 GITIGNORE_WARNING=""
@@ -256,14 +264,14 @@ BẤT KỲ điều kiện nào sang LARGE → dùng LARGE mode.
 
 ## Step 4: Apply Rules
 
-Cho mỗi rule trong `rules/generic/` (01-21):
+Cho mỗi rule trong `rules/generic/` (01-32):
 
 1. Read rule file → hiểu intent, severity, search patterns gợi ý
 2. Apply lên files trong scope (dùng Grep/Read tool)
 3. Với mỗi match: trace data flow (L1-L4), phân loại có phải vulnerability thật không
 4. Nếu có rule cùng tên (cùng `id`) trong `rules/languages/<detected-lang>/`, **rule chuyên sâu thắng generic** (đè hoàn toàn pattern + reasoning steps cho lang đó).
 
-**21 rules generic:**
+**32 rules generic:**
 
 | # | ID | Severity max |
 |---|---|---|
@@ -288,6 +296,19 @@ Cho mỗi rule trong `rules/generic/` (01-21):
 | 19 | RACE-CONDITION | HIGH |
 | 20 | OUTDATED-DEPENDENCY | HIGH |
 | 21 | COMMAND-INJECTION | CRITICAL |
+| 22 | SSTI | CRITICAL |
+| 23 | NOSQL-INJECTION | CRITICAL |
+| 24 | OPEN-REDIRECT | HIGH |
+| 25 | XXE | CRITICAL |
+| 26 | INSECURE-COOKIE | HIGH |
+| 27 | SECURITY-HEADERS | MEDIUM |
+| 28 | WEAK-CRYPTO | HIGH |
+| 29 | PROTOTYPE-POLLUTION | HIGH |
+| 30 | PROMPT-INJECTION | HIGH |
+| 31 | INSECURE-LLM-OUTPUT | CRITICAL |
+| 32 | IAC-MISCONFIG | CRITICAL |
+
+**Nhóm rule mới (v0.6):** 22-25 (SSTI, NoSQL, Open Redirect, XXE) + 26-29 (cookie, security headers, weak crypto, prototype pollution) + **30-31 bảo mật ứng dụng LLM** (prompt injection, insecure LLM output — theo OWASP LLM Top 10) + 32 (IaC/CI misconfig).
 
 ---
 
@@ -360,11 +381,11 @@ WARN ≠ approve. Báo cáo cần nêu rõ HIGH issues cần khắc phục trư�
 │   ├── small-review.md               # Inline scan (default cho repo nhỏ-vừa)
 │   └── large-review.md               # Sub-agent delegation
 ├── rules/
-│   ├── generic/                      # 21 rules cross-language (bắt buộc apply)
+│   ├── generic/                      # 32 rules cross-language (bắt buộc apply)
 │   │   ├── 01-hardcoded-secret.md
 │   │   ├── 02-sql-injection.md
-│   │   ├── ... (đến 21)
-│   │   └── 21-command-injection.md
+│   │   ├── ... (đến 32)
+│   │   └── 32-iac-misconfig.md
 │   └── languages/                    # Override chuyên sâu per language
 │       ├── go/                       # GORM, slog, Colly...
 │       ├── php/                      # mysqli/PDO, $_GET, eval/include, Laravel CSRF

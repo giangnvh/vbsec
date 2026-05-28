@@ -63,6 +63,6 @@ To improve a TypeScript override:
 3. Check both: did vbsec catch real issues? Did it flag any false positives?
 4. Update the appropriate file in this folder with new patterns or refined reasoning
 
-To add a new TS-specific rule (rule id not in 21 canonical):
-- DON'T add a new id. Map your new patterns into one of the 21 canonical rules.
-- If truly novel class, open an issue: github.com/tanviet12/vbsec/issues
+To add a new TS-specific rule (rule id not in 32 canonical):
+- DON'T add a new id. Map your new patterns into one of the 32 canonical rules.
+- If truly novel class, open an issue: github.com/giangnvh/vbsec/issues

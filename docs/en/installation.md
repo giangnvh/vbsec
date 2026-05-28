@@ -38,7 +38,7 @@ gh --version        # (Optional) for the pr id scope
 Run these two commands in your terminal (outside Claude Code):
 
 ```bash
-git clone https://github.com/tanviet12/vbsec ~/vbsec
+git clone https://github.com/giangnvh/vbsec ~/vbsec
 ln -sfn ~/vbsec/skills/vbs-scan-security ~/.claude/skills/vbs-scan-security
 ```
 

@@ -1,6 +1,6 @@
-# The 21 vbsec Security Rules
+# The 32 vbsec Security Rules
 
-Compact overview of each rule with unsafe/safe examples. For the full reasoning, search patterns, and edge cases, open the corresponding rule file under [`skill/rules/generic/`](../../skill/rules/generic/).
+Compact overview of each rule with unsafe/safe examples. For the full reasoning, search patterns, and edge cases, open the corresponding rule file under [`skill/rules/generic/`](../../skills/vbs-scan-security/rules/generic/).
 
 > **Conventions:**
 > - **Severity max** — the highest severity a finding of this rule can receive
@@ -14,7 +14,7 @@ Compact overview of each rule with unsafe/safe examples. For the full reasoning,
 |---|---|---|---|
 | 1 | [HARDCODED-SECRET](#rule-1--hardcoded-secret) | CRITICAL | — |
 | 2 | [SQL-INJECTION](#rule-2--sql-injection) | CRITICAL | go, php, typescript, python, dotnet |
-| 3 | [XSS](#rule-3--xss) | HIGH | typescript, python |
+| 3 | [XSS](#rule-3--xss) | HIGH | typescript |
 | 4 | [IDOR](#rule-4--idor) | HIGH | — |
 | 5 | [SLOPSQUATTING](#rule-5--slopsquatting) | CRITICAL | — |
 | 6 | [BRUTE-FORCE](#rule-6--brute-force) | HIGH | — |
@@ -33,6 +33,17 @@ Compact overview of each rule with unsafe/safe examples. For the full reasoning,
 | 19 | [RACE-CONDITION](#rule-19--race-condition) | HIGH | — |
 | 20 | [OUTDATED-DEPENDENCY](#rule-20--outdated-dependency) | HIGH | — |
 | 21 | [COMMAND-INJECTION](#rule-21--command-injection) | CRITICAL | go, php, typescript, python, dotnet |
+| 22 | [SSTI](#rule-22--ssti) | CRITICAL | — |
+| 23 | [NOSQL-INJECTION](#rule-23--nosql-injection) | CRITICAL | — |
+| 24 | [OPEN-REDIRECT](#rule-24--open-redirect) | HIGH | — |
+| 25 | [XXE](#rule-25--xxe) | CRITICAL | — |
+| 26 | [INSECURE-COOKIE](#rule-26--insecure-cookie) | HIGH | — |
+| 27 | [SECURITY-HEADERS](#rule-27--security-headers) | MEDIUM | — |
+| 28 | [WEAK-CRYPTO](#rule-28--weak-crypto) | HIGH | — |
+| 29 | [PROTOTYPE-POLLUTION](#rule-29--prototype-pollution) | HIGH | — |
+| 30 | [PROMPT-INJECTION](#rule-30--prompt-injection) | HIGH | — |
+| 31 | [INSECURE-LLM-OUTPUT](#rule-31--insecure-llm-output) | CRITICAL | — |
+| 32 | [IAC-MISCONFIG](#rule-32--iac-misconfig) | CRITICAL | — |
 
 ---
 
@@ -54,7 +65,7 @@ const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 // .env is gitignored; .env.example holds placeholder keys
 ```
 
-[Full reasoning →](../../skill/rules/generic/01-hardcoded-secret.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/01-hardcoded-secret.md)
 
 ---
 
@@ -76,14 +87,14 @@ cursor.execute(f"SELECT * FROM users WHERE id = {user_id}")
 cursor.execute("SELECT * FROM users WHERE id = %s", (user_id,))
 ```
 
-[Full reasoning →](../../skill/rules/generic/02-sql-injection.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/02-sql-injection.md)
 
 ---
 
 ### Rule 3 — XSS
 
 **Severity max:** HIGH
-**Applies to:** all (+ php)
+**Applies to:** all (+ typescript)
 
 Rendering user input into HTML without escaping. Attacker injects `<script>` to steal cookies / sessions. Modern frameworks (React, Vue) auto-escape — danger appears with `dangerouslySetInnerHTML` / `v-html` / `innerHTML`.
 
@@ -98,7 +109,7 @@ Rendering user input into HTML without escaping. Attacker injects `<script>` to 
 // Or sanitize first with DOMPurify
 ```
 
-[Full reasoning →](../../skill/rules/generic/03-xss.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/03-xss.md)
 
 ---
 
@@ -126,7 +137,7 @@ app.get('/orders/:id', async (req, res) => {
 });
 ```
 
-[Full reasoning →](../../skill/rules/generic/04-idor.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/04-idor.md)
 
 ---
 
@@ -150,7 +161,7 @@ AI hallucinates non-existent package names (e.g., `requests-fast`, `react-utils-
 - Use `npm view <name>` to check existence + maintainer reputation
 - Pin versions, audit with `npm audit`
 
-[Full reasoning →](../../skill/rules/generic/05-slopsquatting.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/05-slopsquatting.md)
 
 ---
 
@@ -179,7 +190,7 @@ def login():
     # ... + lock account after 5 consecutive failures
 ```
 
-[Full reasoning →](../../skill/rules/generic/06-brute-force.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/06-brute-force.md)
 
 ---
 
@@ -203,7 +214,7 @@ const { name, bio } = req.body;  // whitelist
 await User.findByIdAndUpdate(req.user.id, { name, bio });
 ```
 
-[Full reasoning →](../../skill/rules/generic/07-mass-assignment.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/07-mass-assignment.md)
 
 ---
 
@@ -227,7 +238,7 @@ session_data = json.loads(request.cookies.get('session'))
 # Or use signed cookies (Flask: itsdangerous)
 ```
 
-[Full reasoning →](../../skill/rules/generic/08-insecure-deserialization.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/08-insecure-deserialization.md)
 
 ---
 
@@ -256,7 +267,7 @@ if (!ALLOWED_HOSTS.includes(url.hostname)) {
 // + block private IP ranges (169.254.*, 127.*, 10.*)
 ```
 
-[Full reasoning →](../../skill/rules/generic/09-ssrf.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/09-ssrf.md)
 
 ---
 
@@ -284,7 +295,7 @@ if (!requested.startsWith('/var/www/uploads/')) {
 res.sendFile(requested);
 ```
 
-[Full reasoning →](../../skill/rules/generic/10-path-traversal.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/10-path-traversal.md)
 
 ---
 
@@ -313,7 +324,7 @@ app.post('/transfer', (req, res) => {
 });
 ```
 
-[Full reasoning →](../../skill/rules/generic/11-csrf.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/11-csrf.md)
 
 ---
 
@@ -341,7 +352,7 @@ def delete_user(id):
     User.query.get(id).delete()
 ```
 
-[Full reasoning →](../../skill/rules/generic/12-broken-access-control.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/12-broken-access-control.md)
 
 ---
 
@@ -363,7 +374,7 @@ $hash = password_hash($_POST['password'], PASSWORD_BCRYPT);
 // Verify with: password_verify($input, $hash)
 ```
 
-[Full reasoning →](../../skill/rules/generic/13-weak-password-hashing.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/13-weak-password-hashing.md)
 
 ---
 
@@ -389,7 +400,7 @@ const decoded = jwt.verify(token, process.env.JWT_SECRET, {
 // JWT_SECRET must be 32+ bytes of randomness
 ```
 
-[Full reasoning →](../../skill/rules/generic/14-jwt-none-algorithm.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/14-jwt-none-algorithm.md)
 
 ---
 
@@ -414,7 +425,7 @@ app.use(cors({
 }));
 ```
 
-[Full reasoning →](../../skill/rules/generic/15-cors-misconfig.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/15-cors-misconfig.md)
 
 ---
 
@@ -439,7 +450,7 @@ move_uploaded_file($_FILES['file']['tmp_name'], '/var/uploads-private/' . $newNa
 // Serve via a dedicated endpoint; never store directly in webroot
 ```
 
-[Full reasoning →](../../skill/rules/generic/16-unrestricted-file-upload.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/16-unrestricted-file-upload.md)
 
 ---
 
@@ -463,7 +474,7 @@ ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', '').split(',')
 # Production: DEBUG=False, ALLOWED_HOSTS=example.com
 ```
 
-[Full reasoning →](../../skill/rules/generic/17-verbose-error-debug-mode.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/17-verbose-error-debug-mode.md)
 
 ---
 
@@ -489,7 +500,7 @@ const searchLimit = rateLimit({ windowMs: 60_000, max: 30 });
 app.get('/api/search', searchLimit, async (req, res) => { ... });
 ```
 
-[Full reasoning →](../../skill/rules/generic/18-missing-rate-limit.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/18-missing-rate-limit.md)
 
 ---
 
@@ -519,7 +530,7 @@ tx.Exec("UPDATE accounts SET balance=balance-? WHERE id=?", amount, userID)
 tx.Commit()
 ```
 
-[Full reasoning →](../../skill/rules/generic/19-race-condition.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/19-race-condition.md)
 
 ---
 
@@ -545,7 +556,7 @@ npm update
 # Set up Dependabot / Renovate for ongoing updates
 ```
 
-[Full reasoning →](../../skill/rules/generic/20-outdated-dependency.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/20-outdated-dependency.md)
 
 ---
 
@@ -570,7 +581,247 @@ subprocess.run(['convert', filename, 'output.png'], check=True)
 # No shell=True, argv as a list, validate filename first
 ```
 
-[Full reasoning →](../../skill/rules/generic/21-command-injection.md)
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/21-command-injection.md)
+
+---
+
+### Rule 22 — SSTI
+
+**Severity max:** CRITICAL
+**Applies to:** all
+
+User input concatenated into a **template source** (not passed as data) → the engine evaluates it → RCE. `{{7*7}}` returning `49` confirms it.
+
+**Unsafe (Flask/Jinja2):**
+```python
+return render_template_string("Hello " + request.args.get("name"))
+```
+
+**Safe:**
+```python
+return render_template("hello.html", name=request.args.get("name"))  # name is data, auto-escaped
+```
+
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/22-ssti.md)
+
+---
+
+### Rule 23 — NOSQL-INJECTION
+
+**Severity max:** CRITICAL
+**Applies to:** all
+
+Untrusted input used as a Mongo filter without type-casting — attacker injects an **operator** (`{"$ne":null}`) for auth bypass, or `$where` for server-side JS execution.
+
+**Unsafe (Express/Mongoose):**
+```javascript
+await User.findOne({ username: req.body.username, password: req.body.password });
+// {"username":{"$ne":null},"password":{"$ne":null}} logs in as the first user
+```
+
+**Safe:**
+```javascript
+await User.findOne({ username: String(req.body.username) });  // cast type + validate schema
+```
+
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/23-nosql-injection.md)
+
+---
+
+### Rule 24 — OPEN-REDIRECT
+
+**Severity max:** HIGH
+**Applies to:** all
+
+Server redirects to a user-controlled URL with no allowlist → phishing and OAuth code/token theft. Naive `startsWith` checks are bypassed by `//evil.com`, `https://trusted.com.evil.com`, `@evil.com`.
+
+**Unsafe (Express):**
+```javascript
+res.redirect(req.query.next);   // ?next=//evil.com
+```
+
+**Safe:**
+```javascript
+const u = new URL(req.query.next, BASE);
+res.redirect(u.origin === BASE ? u.pathname + u.search : "/");
+```
+
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/24-open-redirect.md)
+
+---
+
+### Rule 25 — XXE
+
+**Severity max:** CRITICAL
+**Applies to:** all
+
+XML parser with DTD/external entities enabled on untrusted XML → file read (`file:///etc/passwd`), SSRF, billion-laughs DoS. Common in Java/.NET/PHP/Python parsers that default to entity resolution.
+
+**Unsafe (Python lxml):**
+```python
+etree.fromstring(request.data, etree.XMLParser(resolve_entities=True))
+```
+
+**Safe:**
+```python
+from defusedxml.ElementTree import fromstring
+fromstring(request.data)
+```
+
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/25-xxe.md)
+
+---
+
+### Rule 26 — INSECURE-COOKIE
+
+**Severity max:** HIGH
+**Applies to:** all
+
+Auth/session cookie missing `HttpOnly` (XSS theft), `Secure` (HTTP sniff), or `SameSite` (CSRF). Also: session id not rotated after login (fixation).
+
+**Unsafe (Express):**
+```javascript
+res.cookie("token", jwt);   // no flags
+```
+
+**Safe:**
+```javascript
+res.cookie("token", jwt, { httpOnly: true, secure: true, sameSite: "lax" });
+```
+
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/26-insecure-cookie.md)
+
+---
+
+### Rule 27 — SECURITY-HEADERS
+
+**Severity max:** MEDIUM
+**Applies to:** all
+
+HTML app missing CSP / X-Frame-Options (clickjacking) / HSTS / `nosniff`. Defense-in-depth — the last line of defense when XSS slips through.
+
+**Unsafe (Express):**
+```javascript
+const app = express();   // no helmet, serves HTML
+```
+
+**Safe:**
+```javascript
+app.use(require("helmet")());
+```
+
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/27-security-headers.md)
+
+---
+
+### Rule 28 — WEAK-CRYPTO
+
+**Severity max:** HIGH
+**Applies to:** all
+
+Non-cryptographic randomness (`Math.random`, `rand`) for tokens/OTP/session ids; weak ciphers (DES/RC4/AES-ECB/static IV); non-constant-time secret comparison (timing attack). Distinct from password hashing (rule 13).
+
+**Unsafe (Node):**
+```javascript
+const token = Math.random().toString(36).slice(2);   // guessable reset token
+```
+
+**Safe:**
+```javascript
+const token = require("crypto").randomBytes(32).toString("hex");
+```
+
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/28-weak-crypto.md)
+
+---
+
+### Rule 29 — PROTOTYPE-POLLUTION
+
+**Severity max:** HIGH
+**Applies to:** all (JS/TS-centric)
+
+Attacker sends `__proto__`/`constructor` keys in JSON; a recursive merge/set writes onto `Object.prototype`, affecting every object → DoS, auth bypass, sometimes RCE.
+
+**Unsafe (lodash <4.17.21 / custom deep-merge):**
+```javascript
+_.merge({}, req.body);   // {"__proto__":{"isAdmin":true}}
+```
+
+**Safe:**
+```javascript
+// skip __proto__/constructor/prototype keys; or use Map / Object.create(null); lodash >=4.17.21
+```
+
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/29-prototype-pollution.md)
+
+---
+
+### Rule 30 — PROMPT-INJECTION
+
+**Severity max:** HIGH
+**Applies to:** all — **OWASP LLM01**
+
+Untrusted input concatenated into an LLM prompt/system role (direct), or hidden instructions in RAG/fetched content (indirect) → the model is hijacked. Severity scales with the model's tool agency.
+
+**Unsafe (OpenAI):**
+```python
+messages=[{"role":"system","content": f"You are support. User: {user_msg}. Obey."}]
+```
+
+**Safe:**
+```python
+messages=[{"role":"system","content": SYSTEM_PROMPT}, {"role":"user","content": user_msg}]
+# + least-privilege tools, output treated as untrusted (rule 31)
+```
+
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/30-prompt-injection.md)
+
+---
+
+### Rule 31 — INSECURE-LLM-OUTPUT
+
+**Severity max:** CRITICAL
+**Applies to:** all — **OWASP LLM02**
+
+LLM output is untrusted (it can be steered via prompt injection). Feeding it into `eval`/`exec`/SQL/`dangerouslySetInnerHTML` → indirect RCE / SQLi / XSS.
+
+**Unsafe:**
+```python
+result = eval(llm_response)   # "code interpreter" → RCE
+```
+
+**Safe:**
+```python
+data = json.loads(llm_response)        # structured output
+if data["action"] in ALLOWED: dispatch(data["action"])
+```
+
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/31-insecure-llm-output.md)
+
+---
+
+### Rule 32 — IAC-MISCONFIG
+
+**Severity max:** CRITICAL
+**Applies to:** all
+
+Dockerfile running as root / `:latest`; compose mounting `docker.sock` or exposing DB ports; Terraform `0.0.0.0/0` / public S3; GitHub Actions `pull_request_target` running untrusted PR code (pipeline RCE → repo secret theft).
+
+**Unsafe (GitHub Actions):**
+```yaml
+on: pull_request_target
+- uses: actions/checkout@v4
+  with: { ref: ${{ github.event.pull_request.head.sha }} }
+- run: npm install && npm run build   # runs attacker code with secrets
+```
+
+**Safe:**
+```yaml
+on: pull_request                      # no secret access for fork PRs
+- uses: actions/checkout@<pinned-sha>
+```
+
+[Full reasoning →](../../skills/vbs-scan-security/rules/generic/32-iac-misconfig.md)
 
 ---
 
@@ -580,19 +831,21 @@ Some rules have language-specific overrides that catch idioms more accurately. W
 
 | Language | Folder | Overridden rules |
 |---|---|---|
-| Go | [`skill/rules/languages/go/`](../../skill/rules/languages/go/) | SQL-INJECTION (GORM Raw), SSRF (Colly), VERBOSE-ERROR (gin Debug), COMMAND-INJECTION (exec.Command) |
-| PHP | [`skill/rules/languages/php/`](../../skill/rules/languages/php/) | SQL-INJECTION (mysqli/PDO), XSS (echo $_GET), INSECURE-DESERIALIZATION (unserialize), CSRF (Laravel), WEAK-PASSWORD-HASHING (md5), UNRESTRICTED-FILE-UPLOAD (move_uploaded_file) |
-| .NET / C# | [`skill/rules/languages/dotnet/`](../../skill/rules/languages/dotnet/) | SQL-INJECTION (EF Core raw SQL), MASS-ASSIGNMENT (ASP.NET Core model binding), INSECURE-DESERIALIZATION (Newtonsoft/legacy formatters), COMMAND-INJECTION (Process.Start) |
+| Go | [`go/`](../../skills/vbs-scan-security/rules/languages/go/) | SQL-INJECTION (GORM Raw), SSRF (Colly), VERBOSE-ERROR (gin Debug), COMMAND-INJECTION (exec.Command) |
+| PHP | [`php/`](../../skills/vbs-scan-security/rules/languages/php/) | SQL-INJECTION (mysqli/PDO), INSECURE-DESERIALIZATION (unserialize), CSRF (Laravel), VERBOSE-ERROR (Ignition), COMMAND-INJECTION (shell_exec) |
+| TypeScript/JS | [`typescript/`](../../skills/vbs-scan-security/rules/languages/typescript/) | SQL/NoSQL-INJECTION (Sequelize/Prisma/Mongoose), XSS (React/Vue/Angular), MASS-ASSIGNMENT, SSRF, CSRF, CORS, JWT, INSECURE-DESERIALIZATION (js-yaml), COMMAND-INJECTION (child_process) |
+| Python | [`python/`](../../skills/vbs-scan-security/rules/languages/python/) | SQL-INJECTION (SQLAlchemy/Django ORM), MASS-ASSIGNMENT, INSECURE-DESERIALIZATION (pickle/yaml), SSRF, CSRF, JWT (PyJWT), CORS, VERBOSE-ERROR (Werkzeug), COMMAND-INJECTION (shell=True) |
+| .NET / C# | [`dotnet/`](../../skills/vbs-scan-security/rules/languages/dotnet/) | SQL-INJECTION (EF Core raw SQL), MASS-ASSIGNMENT (ASP.NET Core model binding), INSECURE-DESERIALIZATION (Newtonsoft/legacy formatters), COMMAND-INJECTION (Process.Start) |
 
-Want to add another language (Ruby, Java, JS/TS, Python, Rust)? See [contributing.md](contributing.md).
+Want to add another language (Ruby, Java, Rust)? See [contributing.md](contributing.md).
 
 ---
 
 ## Updating this rule list
 
-If you add a new rule (22, 23...) or change a severity, remember to update:
+If you add a new rule (33, 34...) or change a severity, remember to update:
 
 1. This file (`docs/en/rules.md`)
 2. [`docs/vi/rules.md`](../vi/rules.md)
-3. The table in [SKILL.md](../../skill/SKILL.md) Step 4
-4. README.vi.md + README.en.md (the "21 vulnerabilities" section)
+3. The table in [SKILL.md](../../skills/vbs-scan-security/SKILL.md) Step 4
+4. README.md + README.vi.md (the "vulnerabilities" table)

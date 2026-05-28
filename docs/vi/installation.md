@@ -38,7 +38,7 @@ gh --version        # (Tùy chọn) cho scope pr id
 Chạy 2 lệnh sau trong terminal (ngoài Claude Code):
 
 ```bash
-git clone https://github.com/tanviet12/vbsec ~/vbsec
+git clone https://github.com/giangnvh/vbsec ~/vbsec
 ln -sfn ~/vbsec/skills/vbs-scan-security ~/.claude/skills/vbs-scan-security
 ```
 
@@ -154,5 +154,5 @@ Native Windows không được hỗ trợ chính thức. Dùng WSL2 với cùng 
 ## Bước tiếp theo
 
 - Đọc [usage.md](usage.md) để biết tất cả scope và cách đọc báo cáo
-- Xem [rules.md](rules.md) để hiểu 21 rule
+- Xem [rules.md](rules.md) để hiểu 32 rule
 - Muốn đóng góp? Đọc [contributing.md](contributing.md)

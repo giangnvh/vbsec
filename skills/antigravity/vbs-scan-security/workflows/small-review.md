@@ -51,10 +51,13 @@ Cho mỗi file trong `$FILES`:
    - Quyết định: vulnerability thật hay false positive?
 
 3. **Ghi nhận finding** vào memory với fields:
-   - `file`, `line`, `rule_id`, `severity` (≤ `severity_max` của rule), `issue`, `fix`, `context`
+   - `file`, `line`, `rule_id`, `severity` (≤ `severity_max` của rule), `confidence`, `issue`, `fix`, `context`
+   - **`confidence`** (`high`/`medium`/`low`) tách biệt với `severity` (xem [`../references/output-format.md`](../references/output-format.md)): `high` = đã trace L1→sink đầy đủ; `medium` = pattern rõ nhưng chưa trace hết / có guard một phần; `low` = heuristic (SLOPSQUATTING offline, OUTDATED static list).
+
+**Cross-file taint (SMALL mode):** main agent thấy TOÀN BỘ file → khi sink nhận data từ tham số hàm, **trace ngược qua các file khác** tới caller để xác định nguồn L1, KHÔNG dừng ở biên file. (Đây là lợi thế SMALL so với LARGE — không có giới hạn cross-chunk.)
 
 **Rule ID discipline (BẮT BUỘC):**
-- **Chỉ dùng 21 canonical rule IDs** đã list ở [SKILL.md Step 4](../SKILL.md#step-4--apply-rules). KHÔNG tự bịa rule mới (`INSECURE-COOKIE`, `AUTH-BYPASS`, `WEAK-CRYPTO`, `DATA-IN-URL`, `OAUTH-MISCONFIG`, `SUPPLY-CHAIN`, `INFO-DISCLOSURE`, `DATA-AT-REST`...).
+- **Chỉ dùng 32 canonical rule IDs** đã list ở [SKILL.md Step 4](../SKILL.md#step-4--apply-rules). KHÔNG tự bịa rule mới (`AUTH-BYPASS`, `DATA-IN-URL`, `OAUTH-MISCONFIG`, `INFO-DISCLOSURE`, `DATA-AT-REST`...). (`INSECURE-COOKIE`, `WEAK-CRYPTO`, `OPEN-REDIRECT` nay là rule chính thức 26/28/24 — dùng trực tiếp.)
 - Nếu phát hiện 1 issue mà không có rule khớp 100%, MAP về rule canonical gần nhất (xem mapping table trong [`../references/sub-agent-prompts.md`](../references/sub-agent-prompts.md#rule-id-discipline-critical--read-carefully)) và note lý do trong `issue`.
 - 1 dòng code dính 2 rule (vd IDOR + RACE) → tạo **2 finding riêng biệt**, mỗi cái 1 `rule_id`. Không gom comma-separated.
 
@@ -74,15 +77,22 @@ Với mỗi rule applicable đã check và **không phát hiện vấn đề**, 
 
 Rule **không applicable** (vd: PHP rules trong repo thuần Node) → không đưa vào PASSED list, không hiện.
 
+### Step S4.5 — Apply `.vbsecignore` suppression (v0.6+)
+
+Nếu repo root có `.vbsecignore` (đã đọc ở Step 0), **lọc** findings khớp pattern TRƯỚC khi tính verdict (xem cú pháp trong [`../references/output-format.md`](../references/output-format.md#suppression--vbsecignore-v06)):
+- Pattern: `RULE`, `path/glob:RULE`, hoặc `file:line:RULE`.
+- Finding bị suppress: bỏ khỏi report + SARIF, KHÔNG ảnh hưởng verdict.
+- Đếm số bị lọc → field `suppressed` trong JSON + 1 dòng note `{msg_suppressed_count}` trong report.
+
 ### Step S5 — Determine verdict
 
-| Findings | Verdict |
+| Findings (sau suppression) | Verdict |
 |---|---|
 | ≥1 CRITICAL | FAIL |
 | 0 CRITICAL, ≥1 HIGH | WARN |
 | 0 CRITICAL, 0 HIGH | PASS |
 
-MEDIUM/LOW không ảnh hưởng verdict cuối nhưng vẫn render.
+MEDIUM/LOW không ảnh hưởng verdict cuối nhưng vẫn render. Finding `confidence: low` được nêu nhưng KHÔNG tự mình đẩy verdict lên FAIL — ghi rõ "cần xác nhận".
 
 ### Step S6 — Render report (v0.3+ verbose)
 
@@ -117,9 +127,13 @@ Nguồn cho `why_dangerous` + `attack_scenario`: nội dung rule file (section "
 2. **Save same content to file** dùng Write tool:
    - Path: `vbsec-reports/scan-<TIMESTAMP>.md` (đã prepare ở SKILL.md Step 0)
    - Nội dung IDENTICAL với stdout
-3. **Print save notification** ra stdout (sau report, trước JSON):
+3. **Save SARIF** (v0.6+, trừ khi có `--no-sarif`) dùng Write tool:
+   - Path: `vbsec-reports/scan-<TIMESTAMP>.sarif` (xem schema trong [`../references/output-format.md`](../references/output-format.md#sarif-output-v06--cho-cituooling))
+   - Map mỗi finding (đã loại suppressed) → 1 `result`; severity → `level`.
+4. **Print save notification** ra stdout (sau report, trước JSON):
    ```
    📄 {msg_report_saved}: vbsec-reports/scan-2026-05-13-143022.md
+   📄 {msg_sarif_saved}: vbsec-reports/scan-2026-05-13-143022.sarif
    ```
 4. **If gitignore warning needed** (check from SKILL.md Step 0):
    ```
@@ -153,6 +167,8 @@ Sau khi render report, double-check:
 - [ ] JSON summary cuối có đầy đủ fields theo schema
 - [ ] PASSED list có ít nhất các rule applicable đã check (không bỏ sót)
 - [ ] Không có chuỗi tiếng Việt/Anh hardcoded — đã dùng i18n key
-- [ ] **Mọi `rule_id` trong findings nằm trong 21 canonical IDs** (không có bịa)
+- [ ] **Mọi `rule_id` trong findings nằm trong 32 canonical IDs** (không có bịa)
+- [ ] Mọi finding có nhãn `confidence` (high/medium/low) tách biệt severity
+- [ ] Đã áp `.vbsecignore` (nếu có) trước khi tính verdict; SARIF đã ghi (trừ `--no-sarif`)
 - [ ] **Counts sanity check**: `len(findings)` == `summary.critical + high + medium + low`
 - [ ] Nếu render `top_rules_by_count`: tổng count == `len(findings)` (không double-count)

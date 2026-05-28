@@ -82,9 +82,13 @@ Bảng key → text cho output report khi `lang=vi`. SKILL.md và workflows ph�
 | `col_issue` | Mô tả |
 | `col_fix` | Cách sửa |
 | `col_severity` | Mức nguy hiểm |
+| `col_confidence` | Độ tin cậy |
 | `col_recommendation` | Khuyến nghị |
 | `col_count` | Số lượng |
 | `col_status` | Trạng thái |
+| `confidence_high` | Chắc chắn |
+| `confidence_medium` | Khả năng |
+| `confidence_low` | Cần xác nhận |
 
 ## Counts & summary
 
@@ -120,6 +124,15 @@ Bảng key → text cho output report khi `lang=vi`. SKILL.md và workflows ph�
 | `phrase_use_safe_yaml` | Dùng `yaml.safe_load` (Python) hoặc tương đương |
 | `phrase_no_shell_true` | Không dùng `shell=True` với user input |
 | `phrase_whitelist_redirect` | Whitelist domain redirect đích |
+| `phrase_template_no_concat` | Không ghép input vào template source; truyền như biến context |
+| `phrase_cast_type_nosql` | Ép kiểu (String/int) input trước khi đưa vào filter NoSQL |
+| `phrase_disable_xxe` | Tắt DTD/external entity của parser XML (dùng defusedxml/secure config) |
+| `phrase_cookie_flags` | Đặt cờ HttpOnly + Secure + SameSite cho cookie auth |
+| `phrase_use_helmet` | Bật security headers (helmet/Talisman/SecurityMiddleware) |
+| `phrase_use_csprng` | Dùng CSPRNG (crypto.randomBytes/secrets) cho token, so sánh constant-time |
+| `phrase_block_proto_keys` | Chặn key `__proto__`/`constructor`/`prototype` khi merge |
+| `phrase_separate_llm_roles` | Tách system prompt khỏi data user; coi output LLM là untrusted |
+| `phrase_harden_iac` | Container non-root, pin image, không phơi port/secret, least-privilege CI |
 
 ## System messages
 
@@ -140,7 +153,7 @@ Bảng key → text cho output report khi `lang=vi`. SKILL.md và workflows ph�
 | Key | Text |
 |---|---|
 | `footer_generated_by` | Báo cáo tạo bởi |
-| `footer_repo` | https://github.com/tanviet12/vbsec |
+| `footer_repo` | https://github.com/giangnvh/vbsec |
 | `footer_disclaimer` | Báo cáo này tham khảo — không thay thế cho audit bảo mật chuyên nghiệp. |
 | `footer_next_steps` | Bước tiếp theo |
 | `footer_next_steps_text` | Sửa các lỗi NGHIÊM TRỌNG trước. Sau đó re-scan để xác nhận. |
@@ -166,6 +179,8 @@ Bảng key → text cho output report khi `lang=vi`. SKILL.md và workflows ph�
 | Key | Text |
 |---|---|
 | `msg_report_saved` | Báo cáo đã lưu tại |
+| `msg_sarif_saved` | Báo cáo SARIF (cho CI) đã lưu tại |
+| `msg_suppressed_count` | Đã ẩn {n} phát hiện theo `.vbsecignore` |
 | `msg_gitignore_warning_title` | Khuyến nghị |
 | `msg_gitignore_warning_text` | Thư mục `vbsec-reports/` chưa có trong `.gitignore`. Để tránh commit báo cáo vào Git, thêm dòng `vbsec-reports/` vào `.gitignore`. |
 | `msg_reports_dir_created` | Đã tạo thư mục `vbsec-reports/` để lưu báo cáo |

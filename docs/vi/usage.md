@@ -34,8 +34,8 @@ Mặc định vbsec sẽ:
 1. Lấy tất cả file trong repo (toàn bộ, không chỉ uncommitted)
 2. Detect ngôn ngữ chính (Go/PHP/JS/Python/...)
 3. Route SMALL hoặc LARGE mode theo số file
-4. Áp 21 rule generic + overlay language (nếu có)
-5. In báo cáo Markdown + JSON summary lên stdout
+4. Áp 32 rule generic + overlay language (nếu có)
+5. In báo cáo Markdown + JSON summary (+ SARIF) lên stdout
 6. Lưu một bản báo cáo vào `vbsec-reports/scan-<timestamp>.md` trong repo
 
 ---
@@ -262,7 +262,7 @@ if (summary.verdict === 'FAIL') process.exit(1);
 | SMALL | ≤20 file ngôn ngữ chính VÀ ≤30 file tổng VÀ ≤14 ngày | 30-60 giây | 1 agent, ~5-15 tool calls |
 | LARGE | Vượt 1 trong 3 ngưỡng trên | 5-15 phút | Spawn sub-agents song song, mỗi chunk 1 agent |
 
-LARGE mode dùng [chunking-strategy.md](../../skill/references/chunking-strategy.md) để chia file theo top-level folder, mỗi sub-agent xử lý 1 chunk. Main agent aggregate findings + translate cuối.
+LARGE mode dùng [chunking-strategy.md](../../skills/vbs-scan-security/references/chunking-strategy.md) để chia file theo top-level folder, mỗi sub-agent xử lý 1 chunk. Main agent aggregate findings + translate cuối.
 
 ### Khi nào dùng SMALL vs LARGE?
 
@@ -361,9 +361,9 @@ jobs:
           # hoặc dùng env var pre-install của Claude Code khi feature này phát hành.)
           mkdir -p ~/.claude/plugins
           # Cách 1: pre-warm bằng cách clone plugin vào cache
-          git clone https://github.com/tanviet12/vbsec.git ~/.claude/plugins/cache/vbsec
+          git clone https://github.com/giangnvh/vbsec.git ~/.claude/plugins/cache/vbsec
           # Cách 2 (recommended khi Claude Code CI tooling chín hơn):
-          #   claude plugin marketplace add tanviet12/vbsec
+          #   claude plugin marketplace add giangnvh/vbsec
           #   claude plugin install vbsec@vbsec
 
       - name: Run vbsec on PR
@@ -410,5 +410,5 @@ fi
 
 ## Bước tiếp theo
 
-- Đọc [rules.md](rules.md) để hiểu chi tiết 21 rule
+- Đọc [rules.md](rules.md) để hiểu chi tiết 32 rule
 - Muốn thêm rule mới hoặc support ngôn ngữ mới? Xem [contributing.md](contributing.md)

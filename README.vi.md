@@ -27,11 +27,6 @@ vbsec đã được chạy thử trên các ứng dụng mã nguồn mở có ch
 
 Bộ quy tắc chung áp dụng cho mọi ngôn ngữ lập trình. Các quy tắc chuyên sâu theo ngôn ngữ hiện có cho Go, PHP, TypeScript/JavaScript và Python, bao phủ các framework phổ biến: React, Vue, Angular, Express, NestJS, Next.js, Django, Flask, FastAPI, SQLAlchemy, Sequelize, Prisma, Mongoose. Các ngôn ngữ khác đang nằm trong lộ trình phát triển.
 
-## Tác giả
-
-- **Bùi Tấn Việt** — CEO, [SePay](https://sepay.vn) & [123HOST](https://123host.vn)
-- **Phan Quốc Hiên** — CTO, [SePay](https://sepay.vn) & [123HOST](https://123host.vn)
-
 ## Cách thức hoạt động
 
 vbsec được thiết kế xoay quanh một số quyết định kỹ thuật giúp phân biệt nó với các scanner truyền thống chỉ đếm pattern (mẫu chuỗi).
@@ -62,7 +57,7 @@ vbsec ship ba bản variant từ một nguồn duy nhất:
 | OpenAI Codex CLI | `skills/codex/vbs-scan-security/` | `~/.agents/skills/vbs-scan-security` | Sequential chunking |
 | Google Antigravity | `skills/antigravity/vbs-scan-security/` | `~/.gemini/antigravity/skills/vbs-scan-security` | Sequential chunking |
 
-Cả ba chia sẻ cùng 21 rule, language overlay, chuỗi i18n và format output. Findings identical; chỉ chiến lược thực thi khác. Sequential variant chậm hơn ~3× wall-clock so với parallel mode của Claude Code trên repo lớn, nhưng tạo ra cùng JSON summary và cùng báo cáo Markdown.
+Cả ba chia sẻ cùng 32 rule, language overlay, chuỗi i18n và format output. Findings identical; chỉ chiến lược thực thi khác. Sequential variant chậm hơn ~3× wall-clock so với parallel mode của Claude Code trên repo lớn, nhưng tạo ra cùng JSON summary và cùng báo cáo Markdown.
 
 Người contribute: sửa rule trong `skills/vbs-scan-security/` (folder canonical của Claude), rồi chạy `./scripts/sync-skills.sh` để propagate sang Codex và Antigravity. File platform-specific (`SKILL.md`, `workflows/large-review*.md`) maintain riêng từng platform.
 
@@ -71,7 +66,7 @@ Người contribute: sửa rule trong `skills/vbs-scan-security/` (folder canoni
 vbsec tự động detect mọi platform hỗ trợ có sẵn trên máy và cấu hình skill. Chạy:
 
 ```bash
-git clone https://github.com/tanviet12/vbsec ~/vbsec
+git clone https://github.com/giangnvh/vbsec ~/vbsec
 cd ~/vbsec
 ./scripts/install.sh         # auto-detect, cài cho platform có sẵn
 ./scripts/install.sh --all   # ép cài cho cả 3 platform bất kể detection
@@ -157,8 +152,19 @@ Xem [docs/vi/usage.md](docs/vi/usage.md) để biết toàn bộ tuỳ chọn, b
 | 19 | `RACE-CONDITION` | CAO | — |
 | 20 | `OUTDATED-DEPENDENCY` | CAO | — |
 | 21 | `COMMAND-INJECTION` | NGHIÊM TRỌNG | go, php, typescript |
+| 22 | `SSTI` | NGHIÊM TRỌNG | — |
+| 23 | `NOSQL-INJECTION` | NGHIÊM TRỌNG | — |
+| 24 | `OPEN-REDIRECT` | CAO | — |
+| 25 | `XXE` | NGHIÊM TRỌNG | — |
+| 26 | `INSECURE-COOKIE` | CAO | — |
+| 27 | `SECURITY-HEADERS` | TRUNG BÌNH | — |
+| 28 | `WEAK-CRYPTO` | CAO | — |
+| 29 | `PROTOTYPE-POLLUTION` | CAO | — |
+| 30 | `PROMPT-INJECTION` | CAO | — |
+| 31 | `INSECURE-LLM-OUTPUT` | NGHIÊM TRỌNG | — |
+| 32 | `IAC-MISCONFIG` | NGHIÊM TRỌNG | — |
 
-Danh sách hiện tại có 21 quy tắc và sẽ tiếp tục mở rộng.
+Danh sách hiện tại có 32 quy tắc và sẽ tiếp tục mở rộng. Quy tắc 30–31 phủ **bảo mật ứng dụng LLM** (OWASP LLM Top 10), quy tắc 32 phủ **Infrastructure-as-Code / CI** — đều ngày càng quan trọng với dự án do AI sinh.
 
 ## Tài liệu
 
@@ -166,6 +172,7 @@ Danh sách hiện tại có 21 quy tắc và sẽ tiếp tục mở rộng.
 - [Hướng dẫn sử dụng](docs/vi/usage.md)
 - [Danh mục quy tắc đầy đủ](docs/vi/rules.md)
 - [Đóng góp](docs/vi/contributing.md)
+- [Changelog](CHANGELOG.vi.md)
 
 ## Lộ trình
 
@@ -173,8 +180,9 @@ Danh sách hiện tại có 21 quy tắc và sẽ tiếp tục mở rộng.
 - v0.2 — Chuyên sâu TypeScript/JavaScript (Sequelize/Prisma/Mongoose, React/Vue/Angular, Express/NestJS/Next.js) ✅
 - v0.3 — Phạm vi mặc định chuyển sang toàn repo, lưu báo cáo cố định, giải thích chi tiết cho từng finding ✅
 - v0.4 — Chuyên sâu Python (SQLAlchemy/Django ORM SQLi, pickle/yaml deserialization RCE, Werkzeug debugger, FastAPI/Flask/Django CSRF + CORS, PyJWT algorithms, subprocess shell=True) ✅
-- v0.5 (hiện tại) — Hỗ trợ đa nền tảng: OpenAI Codex CLI + Google Antigravity (sequential LARGE mode, chia sẻ bộ rule, `install.sh` + `sync-skills.sh`) ✅
-- v0.6+ — Ruby, Java, Rust — theo nhu cầu cộng đồng
+- v0.5 — Hỗ trợ đa nền tảng: OpenAI Codex CLI + Google Antigravity (sequential LARGE mode, chia sẻ bộ rule, `install.sh` + `sync-skills.sh`) ✅
+- v0.6 (hiện tại) — chuyên sâu .NET/C# · +11 rule (SSTI, NoSQL injection, Open Redirect, XXE, Insecure Cookie, Security Headers, Weak Crypto, Prototype Pollution, **prompt injection + insecure output cho LLM**, IaC misconfig) · xuất SARIF · confidence mỗi finding · suppression `.vbsecignore` · chạy scanner CVE thật (osv-scanner/npm audit/pip-audit) · stitch taint xuyên chunk ✅ — chi tiết tại [CHANGELOG.vi.md](CHANGELOG.vi.md)
+- v0.7+ — Overlay ngôn ngữ Ruby, Java, Rust — theo nhu cầu cộng đồng
 
 ## Miễn trừ trách nhiệm
 

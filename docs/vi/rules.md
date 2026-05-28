@@ -1,6 +1,6 @@
-# 21 Rule bảo mật của vbsec
+# 32 Rule bảo mật của vbsec
 
-Tổng quan ngắn gọn từng rule với ví dụ unsafe/safe. Để đọc đầy đủ reasoning, search pattern và edge case, mở file rule tương ứng trong [`skill/rules/generic/`](../../skill/rules/generic/).
+Tổng quan ngắn gọn từng rule với ví dụ unsafe/safe. Để đọc đầy đủ reasoning, search pattern và edge case, mở file rule tương ứng trong [`rules/generic/`](../../skills/vbs-scan-security/rules/generic/).
 
 > **Ký hiệu:**
 > - **Severity max** — mức cao nhất một finding của rule này có thể đạt
@@ -14,7 +14,7 @@ Tổng quan ngắn gọn từng rule với ví dụ unsafe/safe. Để đọc đ
 |---|---|---|---|
 | 1 | [HARDCODED-SECRET](#rule-1--hardcoded-secret) | CRITICAL | — |
 | 2 | [SQL-INJECTION](#rule-2--sql-injection) | CRITICAL | go, php, typescript, python, dotnet |
-| 3 | [XSS](#rule-3--xss) | HIGH | typescript, python |
+| 3 | [XSS](#rule-3--xss) | HIGH | typescript |
 | 4 | [IDOR](#rule-4--idor) | HIGH | — |
 | 5 | [SLOPSQUATTING](#rule-5--slopsquatting) | CRITICAL | — |
 | 6 | [BRUTE-FORCE](#rule-6--brute-force) | HIGH | — |
@@ -33,6 +33,17 @@ Tổng quan ngắn gọn từng rule với ví dụ unsafe/safe. Để đọc đ
 | 19 | [RACE-CONDITION](#rule-19--race-condition) | HIGH | — |
 | 20 | [OUTDATED-DEPENDENCY](#rule-20--outdated-dependency) | HIGH | — |
 | 21 | [COMMAND-INJECTION](#rule-21--command-injection) | CRITICAL | go, php, typescript, python, dotnet |
+| 22 | [SSTI](#rule-22--ssti) | CRITICAL | — |
+| 23 | [NOSQL-INJECTION](#rule-23--nosql-injection) | CRITICAL | — |
+| 24 | [OPEN-REDIRECT](#rule-24--open-redirect) | HIGH | — |
+| 25 | [XXE](#rule-25--xxe) | CRITICAL | — |
+| 26 | [INSECURE-COOKIE](#rule-26--insecure-cookie) | HIGH | — |
+| 27 | [SECURITY-HEADERS](#rule-27--security-headers) | MEDIUM | — |
+| 28 | [WEAK-CRYPTO](#rule-28--weak-crypto) | HIGH | — |
+| 29 | [PROTOTYPE-POLLUTION](#rule-29--prototype-pollution) | HIGH | — |
+| 30 | [PROMPT-INJECTION](#rule-30--prompt-injection) | HIGH | — |
+| 31 | [INSECURE-LLM-OUTPUT](#rule-31--insecure-llm-output) | CRITICAL | — |
+| 32 | [IAC-MISCONFIG](#rule-32--iac-misconfig) | CRITICAL | — |
 
 ---
 
@@ -54,7 +65,7 @@ const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 // .env không commit, .env.example chứa key giả
 ```
 
-[Đầy đủ →](../../skill/rules/generic/01-hardcoded-secret.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/01-hardcoded-secret.md)
 
 ---
 
@@ -76,7 +87,7 @@ cursor.execute(f"SELECT * FROM users WHERE id = {user_id}")
 cursor.execute("SELECT * FROM users WHERE id = %s", (user_id,))
 ```
 
-[Đầy đủ →](../../skill/rules/generic/02-sql-injection.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/02-sql-injection.md)
 
 ---
 
@@ -98,7 +109,7 @@ Render user input ra HTML mà không escape. Hacker chèn `<script>` đánh cắ
 // hoặc sanitize trước với DOMPurify
 ```
 
-[Đầy đủ →](../../skill/rules/generic/03-xss.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/03-xss.md)
 
 ---
 
@@ -126,7 +137,7 @@ app.get('/orders/:id', async (req, res) => {
 });
 ```
 
-[Đầy đủ →](../../skill/rules/generic/04-idor.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/04-idor.md)
 
 ---
 
@@ -150,7 +161,7 @@ AI hallucinate tên package không tồn tại (ví dụ `requests-fast`, `react
 - Dùng `npm view <name>` để check tồn tại + maintainer reputation
 - Pin version cụ thể, audit bằng `npm audit`
 
-[Đầy đủ →](../../skill/rules/generic/05-slopsquatting.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/05-slopsquatting.md)
 
 ---
 
@@ -179,7 +190,7 @@ def login():
     # ... + lock account sau 5 lần fail liên tiếp
 ```
 
-[Đầy đủ →](../../skill/rules/generic/06-brute-force.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/06-brute-force.md)
 
 ---
 
@@ -203,7 +214,7 @@ const { name, bio } = req.body;  // whitelist
 await User.findByIdAndUpdate(req.user.id, { name, bio });
 ```
 
-[Đầy đủ →](../../skill/rules/generic/07-mass-assignment.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/07-mass-assignment.md)
 
 ---
 
@@ -227,7 +238,7 @@ session_data = json.loads(request.cookies.get('session'))
 # Hoặc dùng signed cookies (Flask: itsdangerous)
 ```
 
-[Đầy đủ →](../../skill/rules/generic/08-insecure-deserialization.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/08-insecure-deserialization.md)
 
 ---
 
@@ -256,7 +267,7 @@ if (!ALLOWED_HOSTS.includes(url.hostname)) {
 // + block private IP ranges (169.254.*, 127.*, 10.*)
 ```
 
-[Đầy đủ →](../../skill/rules/generic/09-ssrf.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/09-ssrf.md)
 
 ---
 
@@ -284,7 +295,7 @@ if (!requested.startsWith('/var/www/uploads/')) {
 res.sendFile(requested);
 ```
 
-[Đầy đủ →](../../skill/rules/generic/10-path-traversal.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/10-path-traversal.md)
 
 ---
 
@@ -313,7 +324,7 @@ app.post('/transfer', (req, res) => {
 });
 ```
 
-[Đầy đủ →](../../skill/rules/generic/11-csrf.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/11-csrf.md)
 
 ---
 
@@ -341,7 +352,7 @@ def delete_user(id):
     User.query.get(id).delete()
 ```
 
-[Đầy đủ →](../../skill/rules/generic/12-broken-access-control.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/12-broken-access-control.md)
 
 ---
 
@@ -363,7 +374,7 @@ $hash = password_hash($_POST['password'], PASSWORD_BCRYPT);
 // Verify: password_verify($input, $hash)
 ```
 
-[Đầy đủ →](../../skill/rules/generic/13-weak-password-hashing.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/13-weak-password-hashing.md)
 
 ---
 
@@ -389,7 +400,7 @@ const decoded = jwt.verify(token, process.env.JWT_SECRET, {
 // JWT_SECRET phải là random 32+ bytes
 ```
 
-[Đầy đủ →](../../skill/rules/generic/14-jwt-none-algorithm.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/14-jwt-none-algorithm.md)
 
 ---
 
@@ -414,7 +425,7 @@ app.use(cors({
 }));
 ```
 
-[Đầy đủ →](../../skill/rules/generic/15-cors-misconfig.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/15-cors-misconfig.md)
 
 ---
 
@@ -439,7 +450,7 @@ move_uploaded_file($_FILES['file']['tmp_name'], '/var/uploads-private/' . $newNa
 // Serve qua endpoint riêng, KHÔNG để trong webroot
 ```
 
-[Đầy đủ →](../../skill/rules/generic/16-unrestricted-file-upload.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/16-unrestricted-file-upload.md)
 
 ---
 
@@ -463,7 +474,7 @@ ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', '').split(',')
 # Production: DEBUG=False, ALLOWED_HOSTS=example.com
 ```
 
-[Đầy đủ →](../../skill/rules/generic/17-verbose-error-debug-mode.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/17-verbose-error-debug-mode.md)
 
 ---
 
@@ -489,7 +500,7 @@ const searchLimit = rateLimit({ windowMs: 60_000, max: 30 });
 app.get('/api/search', searchLimit, async (req, res) => { ... });
 ```
 
-[Đầy đủ →](../../skill/rules/generic/18-missing-rate-limit.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/18-missing-rate-limit.md)
 
 ---
 
@@ -519,7 +530,7 @@ tx.Exec("UPDATE accounts SET balance=balance-? WHERE id=?", amount, userID)
 tx.Commit()
 ```
 
-[Đầy đủ →](../../skill/rules/generic/19-race-condition.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/19-race-condition.md)
 
 ---
 
@@ -545,7 +556,7 @@ npm update
 # Set up Dependabot / Renovate cho update tự động
 ```
 
-[Đầy đủ →](../../skill/rules/generic/20-outdated-dependency.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/20-outdated-dependency.md)
 
 ---
 
@@ -570,7 +581,150 @@ subprocess.run(['convert', filename, 'output.png'], check=True)
 # Không shell=True, truyền argv list, validate filename trước
 ```
 
-[Đầy đủ →](../../skill/rules/generic/21-command-injection.md)
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/21-command-injection.md)
+
+---
+
+### Rule 22 — SSTI
+
+**Severity max:** CRITICAL · **Applies to:** all
+
+Input user bị ghép vào **template source** (không phải truyền như data) → engine eval → RCE. `{{7*7}}` ra `49` là xác nhận.
+
+**Unsafe (Flask/Jinja2):** `render_template_string("Hello " + request.args.get("name"))`
+**Safe:** `render_template("hello.html", name=request.args.get("name"))`
+
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/22-ssti.md)
+
+---
+
+### Rule 23 — NOSQL-INJECTION
+
+**Severity max:** CRITICAL · **Applies to:** all
+
+Input chưa ép kiểu làm filter Mongo → attacker inject **operator** (`{"$ne":null}`) bypass auth, hoặc `$where` chạy JS server-side.
+
+**Unsafe:** `User.findOne({ username: req.body.username, password: req.body.password })`
+**Safe:** `User.findOne({ username: String(req.body.username) })` + validate schema
+
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/23-nosql-injection.md)
+
+---
+
+### Rule 24 — OPEN-REDIRECT
+
+**Severity max:** HIGH · **Applies to:** all
+
+Redirect tới URL user kiểm soát, không allowlist → phishing, đánh cắp code/token OAuth. `startsWith` bị bypass bởi `//evil.com`, `trusted.com.evil.com`, `@evil.com`.
+
+**Unsafe:** `res.redirect(req.query.next)`
+**Safe:** kiểm tra `new URL(next, BASE).origin === BASE`, hoặc chỉ nhận path tương đối
+
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/24-open-redirect.md)
+
+---
+
+### Rule 25 — XXE
+
+**Severity max:** CRITICAL · **Applies to:** all
+
+Parser XML bật DTD/external entity trên XML untrusted → đọc file, SSRF, billion-laughs DoS.
+
+**Unsafe (lxml):** `etree.fromstring(req.data, etree.XMLParser(resolve_entities=True))`
+**Safe:** `from defusedxml.ElementTree import fromstring`
+
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/25-xxe.md)
+
+---
+
+### Rule 26 — INSECURE-COOKIE
+
+**Severity max:** HIGH · **Applies to:** all
+
+Cookie auth/session thiếu `HttpOnly` (XSS chiếm phiên), `Secure` (sniff HTTP), `SameSite` (CSRF); hoặc session không rotate sau login (fixation).
+
+**Unsafe:** `res.cookie("token", jwt)`
+**Safe:** `res.cookie("token", jwt, { httpOnly: true, secure: true, sameSite: "lax" })`
+
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/26-insecure-cookie.md)
+
+---
+
+### Rule 27 — SECURITY-HEADERS
+
+**Severity max:** MEDIUM · **Applies to:** all
+
+App HTML thiếu CSP / X-Frame-Options (clickjacking) / HSTS / `nosniff`. Defense-in-depth — lớp cuối chống XSS.
+
+**Unsafe:** Express serve HTML không `helmet`
+**Safe:** `app.use(require("helmet")())`
+
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/27-security-headers.md)
+
+---
+
+### Rule 28 — WEAK-CRYPTO
+
+**Severity max:** HIGH · **Applies to:** all
+
+Random không crypto (`Math.random`/`rand`) cho token/OTP; cipher yếu (DES/RC4/ECB/IV tĩnh); so sánh secret không constant-time (timing attack). Khác rule 13 (password hashing).
+
+**Unsafe:** `Math.random().toString(36).slice(2)` làm reset token
+**Safe:** `crypto.randomBytes(32).toString("hex")`
+
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/28-weak-crypto.md)
+
+---
+
+### Rule 29 — PROTOTYPE-POLLUTION
+
+**Severity max:** HIGH · **Applies to:** all (JS/TS)
+
+Attacker gửi key `__proto__`/`constructor` trong JSON; merge/set đệ quy ghi lên `Object.prototype` → ảnh hưởng mọi object → DoS, bypass auth, đôi khi RCE.
+
+**Unsafe:** `_.merge({}, req.body)` (lodash <4.17.21)
+**Safe:** chặn key `__proto__`/`constructor`/`prototype`; dùng `Map`/`Object.create(null)`
+
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/29-prototype-pollution.md)
+
+---
+
+### Rule 30 — PROMPT-INJECTION
+
+**Severity max:** HIGH · **Applies to:** all — **OWASP LLM01**
+
+Input untrusted ghép vào prompt/system role (direct), hoặc lệnh ẩn trong RAG/nội dung fetch (indirect) → chiếm điều khiển LLM. Nguy hiểm theo quyền (tool) của LLM.
+
+**Unsafe:** `{"role":"system","content": f"...User: {user_msg}. Obey."}`
+**Safe:** tách system (hằng số) khỏi user role; tool least-privilege; output coi là untrusted (rule 31)
+
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/30-prompt-injection.md)
+
+---
+
+### Rule 31 — INSECURE-LLM-OUTPUT
+
+**Severity max:** CRITICAL · **Applies to:** all — **OWASP LLM02**
+
+Output LLM là untrusted (có thể bị lái qua prompt injection). Đưa vào `eval`/`exec`/SQL/`dangerouslySetInnerHTML` → RCE/SQLi/XSS gián tiếp.
+
+**Unsafe:** `eval(llm_response)`
+**Safe:** parse JSON có schema + allowlist action; không bao giờ eval output
+
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/31-insecure-llm-output.md)
+
+---
+
+### Rule 32 — IAC-MISCONFIG
+
+**Severity max:** CRITICAL · **Applies to:** all
+
+Dockerfile chạy root/`:latest`; compose mount `docker.sock` hoặc phơi port DB; Terraform `0.0.0.0/0`/S3 public; GitHub Actions `pull_request_target` chạy code PR untrusted (RCE pipeline → đánh cắp secret repo).
+
+**Unsafe:** `on: pull_request_target` + checkout PR head + `run: npm install && build`
+**Safe:** `on: pull_request` (fork PR không có secret) + pin action theo SHA
+
+[Đầy đủ →](../../skills/vbs-scan-security/rules/generic/32-iac-misconfig.md)
 
 ---
 
@@ -580,19 +734,22 @@ Một số rule có override chuyên sâu cho ngôn ngữ cụ thể. Khi vbsec 
 
 | Ngôn ngữ | Folder | Override rule |
 |---|---|---|
-| Go | [`skill/rules/languages/go/`](../../skill/rules/languages/go/) | SQL-INJECTION (GORM Raw), SSRF (Colly), VERBOSE-ERROR (gin Debug), COMMAND-INJECTION (exec.Command) |
-| PHP | [`skill/rules/languages/php/`](../../skill/rules/languages/php/) | SQL-INJECTION (mysqli/PDO), XSS (echo $_GET), INSECURE-DESERIALIZATION (unserialize), CSRF (Laravel), WEAK-PASSWORD-HASHING (md5), UNRESTRICTED-FILE-UPLOAD (move_uploaded_file) |
-| .NET / C# | [`skill/rules/languages/dotnet/`](../../skill/rules/languages/dotnet/) | SQL-INJECTION (EF Core raw SQL), MASS-ASSIGNMENT (ASP.NET Core model binding), INSECURE-DESERIALIZATION (Newtonsoft/formatter cũ), COMMAND-INJECTION (Process.Start) |
+| Go | [`go/`](../../skills/vbs-scan-security/rules/languages/go/) | SQL-INJECTION (GORM Raw), SSRF (Colly), VERBOSE-ERROR (gin Debug), COMMAND-INJECTION (exec.Command) |
+| PHP | [`php/`](../../skills/vbs-scan-security/rules/languages/php/) | SQL-INJECTION (mysqli/PDO), INSECURE-DESERIALIZATION (unserialize), CSRF (Laravel), VERBOSE-ERROR (Ignition), COMMAND-INJECTION (shell_exec) |
+| TypeScript/JS | [`typescript/`](../../skills/vbs-scan-security/rules/languages/typescript/) | SQL/NoSQL-INJECTION (Sequelize/Prisma/Mongoose), XSS (React/Vue/Angular), MASS-ASSIGNMENT, SSRF, CSRF, CORS, JWT, INSECURE-DESERIALIZATION (js-yaml), COMMAND-INJECTION (child_process) |
+| Python | [`python/`](../../skills/vbs-scan-security/rules/languages/python/) | SQL-INJECTION (SQLAlchemy/Django ORM), MASS-ASSIGNMENT, INSECURE-DESERIALIZATION (pickle/yaml), SSRF, CSRF, JWT (PyJWT), CORS, VERBOSE-ERROR (Werkzeug), COMMAND-INJECTION (shell=True) |
+| .NET / C# | [`dotnet/`](../../skills/vbs-scan-security/rules/languages/dotnet/) | SQL-INJECTION (EF Core raw SQL), MASS-ASSIGNMENT (ASP.NET Core model binding), INSECURE-DESERIALIZATION (Newtonsoft/formatter cũ), COMMAND-INJECTION (Process.Start) |
 
-Muốn add language khác (Ruby, Java, JS/TS, Python, Rust)? Đọc [contributing.md](contributing.md).
+Muốn add language khác (Ruby, Java, Rust)? Đọc [contributing.md](contributing.md).
 
 ---
 
 ## Cập nhật rule list này
 
-Nếu bạn thêm rule mới (22, 23...) hoặc cập nhật severity, nhớ update:
+Nếu bạn thêm rule mới (33, 34...) hoặc cập nhật severity, nhớ update:
 
 1. File này (`docs/vi/rules.md`)
 2. [`docs/en/rules.md`](../en/rules.md)
-3. Bảng trong [SKILL.md](../../skill/SKILL.md) Step 4
-4. README.vi.md + README.en.md (section "Danh sách 21 lỗi")
+3. Bảng trong [SKILL.md](../../skills/vbs-scan-security/SKILL.md) Step 4 (cả codex + antigravity)
+4. README.md + README.vi.md (bảng rule)
+5. [`references/sub-agent-prompts.md`](../../skills/vbs-scan-security/references/sub-agent-prompts.md) (list rule + severity-cap)

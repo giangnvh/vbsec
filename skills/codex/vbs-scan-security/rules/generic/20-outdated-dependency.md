@@ -10,9 +10,11 @@ applies_to: all
 
 Dependency cũ có **CVE đã công bố** → exploit code có sẵn trên GitHub, hacker chỉ việc copy-paste. Vibe coder cài package từ tutorial 2 năm trước, không bao giờ update → mang theo cả tá lỗ hổng (log4shell, prototype pollution, RCE, SSRF...).
 
-vbsec chạy **offline** (không fetch CVE DB), nên rule này:
-1. Flag một số package + version **well-known vulnerable** (static list dưới)
-2. Khuyến nghị user tự chạy `npm audit` / `pip-audit` / `govulncheck` / `composer audit`
+**Chiến lược 2 lớp (QUAN TRỌNG):**
+1. **Lớp chính — CHẠY scanner thật**: agent có Bash, nên **ưu tiên chạy** `osv-scanner` / `npm audit --json` / `pip-audit` / `govulncheck` / `composer audit` trên repo và parse output. Đây là nguồn CVE **đầy đủ và cập nhật**, không phải list tĩnh. Chỉ chạy tool **read-only** (audit/scan), KHÔNG chạy lệnh sửa đổi (`npm audit fix`, `update`) khi quét.
+2. **Lớp fallback — list tĩnh offline**: khi máy KHÔNG có scanner / KHÔNG có mạng, dùng static list dưới (subset CVE nổi tiếng) để vẫn bắt được lỗi rõ ràng nhất.
+
+> Lý do: list tĩnh hardcode **lỗi thời ngay khi viết**. Scanner thật query OSV/Advisory DB sống. Luôn ưu tiên lớp 1 nếu khả thi.
 
 ## Khi nào HIGH
 
@@ -28,10 +30,21 @@ vbsec chạy **offline** (không fetch CVE DB), nên rule này:
 
 ## Cách reasoning (KHÔNG pattern-match thuần)
 
-1. **Đọc lockfile**: `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `requirements.txt`, `Pipfile.lock`, `poetry.lock`, `go.sum`, `composer.lock`, `Gemfile.lock`
-2. **Check static list** dưới đây — đây là **subset nhỏ** của CVE nổi tiếng, KHÔNG đầy đủ
-3. **Đếm tuổi lockfile**: `git log -1 --format=%ai <lockfile>` — quá 12 tháng → warn
-4. **Khuyến nghị user**: chạy audit tool thật để có dữ liệu đầy đủ
+1. **Thử chạy scanner thật TRƯỚC** (read-only) — nếu tool có trong PATH:
+   ```bash
+   command -v osv-scanner >/dev/null && osv-scanner --format json -r . 2>/dev/null
+   [ -f package-lock.json ] && npm audit --json 2>/dev/null
+   command -v pip-audit >/dev/null && pip-audit -f json 2>/dev/null
+   command -v govulncheck >/dev/null && govulncheck -json ./... 2>/dev/null
+   [ -f composer.lock ] && composer audit --format=json 2>/dev/null
+   ```
+   - **`osv-scanner`** là lựa chọn tốt nhất (đa ngôn ngữ, không cần cài deps). Parse JSON → mỗi vuln thành 1 finding với CVE id + severity.
+   - Tool có thể chưa cài → KHÔNG fail; rơi xuống bước 2.
+   - KHÔNG chạy lệnh sửa (`audit fix`, `update`, `install`) trong lúc quét.
+2. **Đọc lockfile**: `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `requirements.txt`, `Pipfile.lock`, `poetry.lock`, `go.sum`, `composer.lock`, `Gemfile.lock`
+3. **Fallback — check static list** dưới đây nếu không chạy được scanner — đây là **subset nhỏ** của CVE nổi tiếng, KHÔNG đầy đủ
+4. **Đếm tuổi lockfile**: `git log -1 --format=%ai <lockfile>` — quá 12 tháng → warn
+5. **Trong report**: ghi rõ nguồn finding ("từ osv-scanner" vs "từ static list — chạy `osv-scanner` để có đầy đủ")
 
 ## Static vulnerable list (subset — well-known CVEs)
 

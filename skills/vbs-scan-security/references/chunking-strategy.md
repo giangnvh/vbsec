@@ -125,11 +125,32 @@ Sau khi chunk, main agent có list dạng:
 
 Mỗi chunk được TodoWrite tạo 1 task. Sub-agent nhận chunk + prompt template (xem [`sub-agent-prompts.md`](sub-agent-prompts.md)).
 
+## Cross-chunk taint — hạn chế & cách giảm thiểu (v0.6+)
+
+**Hạn chế kiến trúc:** mỗi sub-agent chỉ thấy 1 chunk (1 top-level folder) và self-contained. Nếu **source (L1) ở chunk A** (vd controller trong `api/`) còn **sink ở chunk B** (vd helper trong `lib/`), KHÔNG sub-agent nào thấy cả hai → luồng taint xuyên chunk **bị bỏ lọt**. Dedup theo `(file,line,rule_id)` không stitch luồng.
+
+**Giảm thiểu — shared symbol index + boundary reporting:**
+
+1. **Orchestrator dựng index trước khi chunk** (1 lần, rẻ — chỉ grep chữ ký):
+   - **Entry points**: route HTTP (`app.get`, `@router`, `Route::`...) → handler nào gọi.
+   - **Tainted exports**: hàm export nhận tham số rồi đẩy sang module khác mà không sanitize (source "thoát" khỏi chunk).
+   - **Shared sinks**: sink nguy hiểm (query/exec/render) nằm trong `lib/`/`utils/`/`shared/` (nơi nhiều chunk gọi tới).
+   Index này đưa vào prompt MỌI sub-agent → sub-agent biết hàm nó gọi có thể nhận L1 từ chunk khác.
+
+2. **Sub-agent báo thêm 2 list ở cuối findings** (xem `sub-agent-prompts.md`):
+   - `## TAINTED_EXPORTS` — hàm trong chunk này forward input chưa sanitize ra ngoài (kèm tên hàm + tham số).
+   - `## EXTERNAL_SINKS` — sink trong chunk này nhận data từ **tham số hàm** (tức từ caller, có thể ở chunk khác) → "cần verify nguồn caller".
+
+3. **Orchestrator reconcile (Step L6.5)**: match `TAINTED_EXPORTS` (đầu nguồn) với `EXTERNAL_SINKS` (đầu sink) qua tên hàm/symbol. Nếu một tainted export chảy vào một external sink → tạo finding **cross-chunk** với `confidence: medium` (vì bắc qua biên), ghi rõ luồng `A.fn → B.sink`.
+
+> SMALL mode không có hạn chế này (1 agent thấy toàn bộ) — vẫn trace cross-file bình thường.
+
 ## Edge cases
 
 | Scenario | Cách xử lý |
 |---|---|
 | Repo có submodule | Skip submodule (không scan). Note trong report. |
+| Source/sink ở 2 chunk khác nhau | Stitch qua TAINTED_EXPORTS ↔ EXTERNAL_SINKS (Step L6.5). Nếu không match được → note "cross-module flow — manual review". |
 | Generated code chiếm 80% chunk | Split: chunk "generated" (low priority) + chunk source. Có thể skip "generated" nếu user confirm. |
 | Monorepo với 50+ apps | Chunk theo app (ưu tiên top-level `apps/<name>`), không split deeper. |
 | 1 file >5000 dòng | Để nguyên 1 chunk (đừng split 1 file). Note "large file, đọc kỹ". |

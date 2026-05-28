@@ -368,8 +368,21 @@ Không cần cho rule không applicable (vd: PHP rules trên repo Node — khôn
 | `specialized_rules_used` | bool | |
 | `mode` | `"small"\|"large"` | |
 | `date` | ISO 8601 date | |
-| `findings[]` | array | Mỗi finding: file, line, rule_id, severity, issue_summary, fix_summary |
+| `findings[]` | array | Mỗi finding: file, line, rule_id, severity, **confidence**, issue_summary, fix_summary |
 | `top_rules_by_count[]` | array (optional) | Optional ranking; mỗi entry: `{rule_id, count}` |
+| `suppressed` | int (optional) | Số finding bị ẩn bởi `.vbsecignore` (xem mục Suppression) |
+
+**`confidence` (v0.6+) — TÁCH BIỆT với `severity`:**
+
+`severity` = mức nguy hiểm NẾU đúng là lỗ hổng. `confidence` = mức chắc chắn đây THỰC SỰ là lỗ hổng (sau khi trace L1–L4). Hai trục độc lập — một lỗi `CRITICAL` nhưng `confidence: low` (chưa trace hết nguồn) phải triage khác một lỗi `CRITICAL`/`confidence: high`.
+
+| `confidence` | Khi nào dùng |
+|---|---|
+| `high` | Đã trace nguồn L1 → sink, xác nhận không sanitization. Chắc chắn khai thác được. |
+| `medium` | Pattern rõ nhưng chưa trace hết (nguồn có thể ngoài scope/chunk), hoặc có guard một phần. |
+| `low` | Nghi vấn theo heuristic (vd SLOPSQUATTING offline, OUTDATED từ static list) — cần user xác nhận. |
+
+Quy tắc: finding `confidence: low` KHÔNG đổi verdict sang FAIL một mình — nêu rõ "cần xác nhận". Mọi finding hiển thị kèm nhãn confidence trong bảng overview (cột `{col_confidence}`).
 
 **Quy tắc đếm findings — QUAN TRỌNG để tránh sai số:**
 
@@ -453,7 +466,7 @@ Sửa các lỗi NGHIÊM TRỌNG trước. Sau đó re-scan để xác nhận.
 
 ---
 
-🤖 Báo cáo tạo bởi [vbsec](https://github.com/tanviet12/vbsec)
+🤖 Báo cáo tạo bởi [vbsec](https://github.com/giangnvh/vbsec)
 
 > Báo cáo này tham khảo — không thay thế cho audit bảo mật chuyên nghiệp.
 
@@ -517,3 +530,87 @@ JSON block ở cuối **giống y hệt** version vi — canonical EN, không đ
 | Multi-lang repo | `header_primary_lang` ghi 2 lang, e.g. `"go + vue (cả 2 đều dùng specialized)"`. |
 | Rule không applicable | Không đưa vào PASSED list, không hiện. Ví dụ: PHP rules trong repo thuần Node. |
 | Sub-agent (LARGE mode) finding bị conflict | Main agent dedup theo `file:line:rule_id`. Giữ severity cao nhất. |
+
+---
+
+## SARIF output (v0.6+ — cho CI/tooling)
+
+Ngoài Markdown + JSON summary, vbsec ghi thêm 1 file **SARIF 2.1.0** để GitHub Code Scanning / GitLab / IDE nuốt trực tiếp. SARIF là chuẩn công nghiệp — đây là con đường tích hợp CI quan trọng nhất.
+
+**Khi nào tạo:** mặc định luôn ghi `vbsec-reports/scan-<TIMESTAMP>.sarif` cạnh file `.md`. Có thể tắt bằng arg `--no-sarif`.
+
+**Cách tạo:** dùng Write tool, map mỗi finding sang 1 `result`. Severity → SARIF `level`: CRITICAL/HIGH → `error`, MEDIUM → `warning`, LOW → `note`. `confidence` đưa vào `properties`.
+
+```json
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "vbsec",
+          "informationUri": "https://github.com/giangnvh/vbsec",
+          "version": "0.6.0",
+          "rules": [
+            { "id": "SQL-INJECTION", "name": "SqlInjection",
+              "shortDescription": { "text": "SQL Injection" },
+              "helpUri": "https://github.com/giangnvh/vbsec/blob/main/skills/vbs-scan-security/rules/generic/02-sql-injection.md",
+              "defaultConfiguration": { "level": "error" } }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "SQL-INJECTION",
+          "level": "error",
+          "message": { "text": "Untrusted req.body.id concatenated into raw SQL" },
+          "locations": [
+            { "physicalLocation": {
+                "artifactLocation": { "uri": "api/users.ts" },
+                "region": { "startLine": 42 }
+            } }
+          ],
+          "properties": { "severity": "CRITICAL", "confidence": "high" }
+        }
+      ]
+    }
+  ]
+}
+```
+
+**Quy tắc SARIF:**
+- `rules[]` chỉ liệt kê rule có ít nhất 1 finding (kèm `helpUri` trỏ file rule).
+- `uri` là path tương đối repo root, dùng `/`.
+- `region.startLine` 1-based; nếu finding nhiều dòng thêm `endLine`.
+- Finding bị `.vbsecignore` KHÔNG xuất ra SARIF (đã suppress).
+- In thêm 1 dòng stdout: `📄 {msg_sarif_saved}: <path>.sarif`.
+
+---
+
+## Suppression — `.vbsecignore` (v0.6+)
+
+Tránh "alert fatigue": cho phép ẩn finding đã review/chấp nhận để lần quét sau không báo lại.
+
+**File `.vbsecignore`** đặt ở repo root, đọc tại Step 0. Cú pháp mỗi dòng (bỏ qua dòng trống / bắt đầu `#`):
+
+```
+# Toàn bộ 1 rule (mọi file)
+SLOPSQUATTING
+
+# 1 rule tại 1 path/glob cụ thể
+test/**:HARDCODED-SECRET
+legacy/auth.php:WEAK-PASSWORD-HASHING
+
+# 1 finding chính xác file:line:rule (chấp nhận rủi ro có chủ đích)
+src/admin.ts:88:IDOR   # reason: admin-only nội bộ, đã review 2026-05
+```
+
+**Cách áp dụng:**
+1. Đọc `.vbsecignore` nếu tồn tại.
+2. Sau khi có danh sách findings (trước render), **lọc** finding khớp bất kỳ pattern nào.
+3. Đếm số bị lọc → `suppressed` trong JSON + 1 dòng note trong report: `{msg_suppressed_count}`.
+4. Finding suppressed KHÔNG vào Markdown, KHÔNG vào SARIF, KHÔNG ảnh hưởng verdict.
+5. Khuyến khích kèm comment `# reason: ...` mỗi dòng để audit.
+
+**Khác `.gitignore`:** `.vbsecignore` ẩn *finding*, không loại *file* khỏi scan. (Loại file khỏi scan vẫn theo vendored exclusion ở Step 0.)

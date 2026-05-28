@@ -5,9 +5,9 @@ description: Use when scanning code for security vulnerabilities. Use when user 
 
 # vbsec — Security Scanner cho Vibe Coders (Antigravity variant)
 
-Quét lỗ hổng bảo mật cho code do AI sinh ra (vibe code). Bộ skill này check 21 lỗi bảo mật phổ biến nhất của vibe code, kế thừa kiến trúc SMALL/LARGE mode, tổng quát hóa cross-language + chuyên sâu cho Go/PHP/Python/TypeScript/.NET.
+Quét lỗ hổng bảo mật cho code do AI sinh ra (vibe code). Bộ skill này check 32 lỗi bảo mật phổ biến nhất của vibe code (gồm cả bảo mật ứng dụng LLM và IaC/CI), kế thừa kiến trúc SMALL/LARGE mode, tổng quát hóa cross-language + chuyên sâu cho Go/PHP/Python/TypeScript/.NET.
 
-> Public repo: https://github.com/tanviet12/vbsec
+> Public repo: https://github.com/giangnvh/vbsec
 > License: MIT
 > **Platform:** Google Antigravity. Phiên bản Claude Code spawn parallel sub-agents; phiên bản này dùng **sequential chunking** để giữ portability — chậm hơn ~3× nhưng output identical.
 
@@ -77,7 +77,7 @@ Tham khảo chi tiết: [`references/data-flow-classification.md`](references/da
 │  [Step 3] Route by size:                                             │
 │           SMALL (≤20 main, ≤30 total, ≤14d) → inline                 │
 │           LARGE (vượt ngưỡng)                → sequential chunking   │
-│  [Step 4] Apply 21 rules (generic + lang overlay)                    │
+│  [Step 4] Apply 32 rules (generic + lang overlay)                    │
 │  [Step 5] Generate bilingual report + save to vbsec-reports/         │
 └─────────────────────────────────────────────────────────────────────┘
 ```
@@ -151,11 +151,18 @@ esac
 # 4) Strip noise (double-protect)
 FILES=$(echo "$FILES" | grep -vE '(^|/)(node_modules|vendor|dist|build|\.next|\.nuxt|target|\.venv|__pycache__|\.git|vbsec-reports)/' || true)
 
-# 5) Prepare save location
+# 5) Prepare save location (md + sarif v0.6+)
 TIMESTAMP=$(date +"%Y-%m-%d-%H%M%S")
 REPORT_DIR="vbsec-reports"
 REPORT_FILE="${REPORT_DIR}/scan-${TIMESTAMP}.md"
+SARIF_FILE="${REPORT_DIR}/scan-${TIMESTAMP}.sarif"
 mkdir -p "${REPORT_DIR}"
+WRITE_SARIF=true
+echo "$ARGS" | grep -q -- '--no-sarif' && WRITE_SARIF=false
+
+# 5b) Load suppression file (.vbsecignore) nếu có (v0.6+)
+VBSECIGNORE=""
+[ -f .vbsecignore ] && VBSECIGNORE=".vbsecignore"
 
 # 6) Check .gitignore (chỉ relevant nếu là git repo)
 GITIGNORE_WARNING=""
@@ -224,14 +231,14 @@ BẤT KỲ điều kiện nào sang LARGE → dùng LARGE mode.
 
 ## Step 4: Apply Rules
 
-Cho mỗi rule trong `rules/generic/` (01-21):
+Cho mỗi rule trong `rules/generic/` (01-32):
 
 1. Read rule file → hiểu intent, severity, search patterns gợi ý
 2. Apply lên files trong scope
 3. Với mỗi match: trace data flow (L1-L4), phân loại có phải vulnerability thật không
 4. Nếu có rule cùng `id` trong `rules/languages/<detected-lang>/`, **rule chuyên sâu thắng generic**.
 
-**21 rules generic:**
+**32 rules generic:**
 
 | # | ID | Severity max |
 |---|---|---|
@@ -256,6 +263,17 @@ Cho mỗi rule trong `rules/generic/` (01-21):
 | 19 | RACE-CONDITION | HIGH |
 | 20 | OUTDATED-DEPENDENCY | HIGH |
 | 21 | COMMAND-INJECTION | CRITICAL |
+| 22 | SSTI | CRITICAL |
+| 23 | NOSQL-INJECTION | CRITICAL |
+| 24 | OPEN-REDIRECT | HIGH |
+| 25 | XXE | CRITICAL |
+| 26 | INSECURE-COOKIE | HIGH |
+| 27 | SECURITY-HEADERS | MEDIUM |
+| 28 | WEAK-CRYPTO | HIGH |
+| 29 | PROTOTYPE-POLLUTION | HIGH |
+| 30 | PROMPT-INJECTION | HIGH |
+| 31 | INSECURE-LLM-OUTPUT | CRITICAL |
+| 32 | IAC-MISCONFIG | CRITICAL |
 
 ---
 

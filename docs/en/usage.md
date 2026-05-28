@@ -34,8 +34,8 @@ By default vbsec will:
 1. Collect every file in the repo (full tree, not just uncommitted)
 2. Detect the primary language (Go/PHP/JS/Python/...)
 3. Route to SMALL or LARGE mode based on file count
-4. Apply 21 generic rules + language overlay (if available)
-5. Print a Markdown report + JSON summary to stdout
+4. Apply 32 generic rules + language overlay (if available)
+5. Print a Markdown report + JSON summary (+ SARIF) to stdout
 6. Save a copy of the report to `vbsec-reports/scan-<timestamp>.md` in the repo
 
 ---
@@ -262,7 +262,7 @@ if (summary.verdict === 'FAIL') process.exit(1);
 | SMALL | ≤20 primary-lang files AND ≤30 total AND ≤14 days | 30-60 seconds | 1 agent, ~5-15 tool calls |
 | LARGE | Any of the three thresholds exceeded | 5-15 minutes | Parallel sub-agents, one per chunk |
 
-LARGE mode uses [chunking-strategy.md](../../skill/references/chunking-strategy.md) to split files by top-level folder, with one sub-agent per chunk. The main agent aggregates findings + translates at the end.
+LARGE mode uses [chunking-strategy.md](../../skills/vbs-scan-security/references/chunking-strategy.md) to split files by top-level folder, with one sub-agent per chunk. The main agent aggregates findings + translates at the end.
 
 ### When does it use SMALL vs LARGE?
 
@@ -361,9 +361,9 @@ jobs:
           # or use claude-code's plugin pre-install env vars.)
           mkdir -p ~/.claude/plugins
           # Option 1: pre-warm by cloning the plugin into the cache
-          git clone https://github.com/tanviet12/vbsec.git ~/.claude/plugins/cache/vbsec
+          git clone https://github.com/giangnvh/vbsec.git ~/.claude/plugins/cache/vbsec
           # Option 2 (recommended once Claude Code CI tooling matures):
-          #   claude plugin marketplace add tanviet12/vbsec
+          #   claude plugin marketplace add giangnvh/vbsec
           #   claude plugin install vbsec@vbsec
 
       - name: Run vbsec on PR
@@ -410,5 +410,5 @@ fi
 
 ## Next steps
 
-- Read [rules.md](rules.md) for full details on the 21 rules
+- Read [rules.md](rules.md) for full details on the 32 rules
 - Want to add a new rule or language? See [contributing.md](contributing.md)

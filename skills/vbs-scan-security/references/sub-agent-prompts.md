@@ -12,8 +12,8 @@ Templates cho prompt khi main orchestrator delegate quét 1 chunk cho sub-agent.
 ## Template prompt chính
 
 ```
-You are a security scanner agent for the vbsec skill (github.com/tanviet12/vbsec).
-Your job: scan a chunk of files for the 21 vbsec security rules and report findings.
+You are a security scanner agent for the vbsec skill (github.com/giangnvh/vbsec).
+Your job: scan a chunk of files for the 32 vbsec security rules and report findings.
 
 # Context
 - Repository: {repo_path}
@@ -22,8 +22,17 @@ Your job: scan a chunk of files for the 21 vbsec security rules and report findi
 - Files to scan ({file_count}):
 {file_list}
 
+# Shared symbol index (cross-chunk awareness)
+Other chunks exist in this repo. The orchestrator extracted this index so you can
+detect data flows that CROSS chunk boundaries:
+{symbol_index}
+If a dangerous sink in YOUR chunk receives data from a function PARAMETER (i.e. the
+real source may live in another chunk), do NOT silently drop it — report it under
+`## EXTERNAL_SINKS`. If a function YOU see forwards untrusted input to another module
+without sanitizing, report it under `## TAINTED_EXPORTS`.
+
 # Rules to check
-For each file, look for these 21 vulnerability categories:
+For each file, look for these 32 vulnerability categories:
 
 1. HARDCODED-SECRET — API keys/passwords in source or committed config
 2. SQL-INJECTION — untrusted input concatenated into SQL without parameterization
@@ -46,6 +55,17 @@ For each file, look for these 21 vulnerability categories:
 19. RACE-CONDITION — balance/inventory update without transaction+lock (check-then-act)
 20. OUTDATED-DEPENDENCY — package.json/requirements.txt/go.mod with known-CVE versions
 21. COMMAND-INJECTION — exec/system/spawn/shell=True with user input
+22. SSTI — user input concatenated into template SOURCE (render_template_string, _.template) → RCE
+23. NOSQL-INJECTION — untrusted input as Mongo filter/operator ($ne/$gt/$where) without type-casting
+24. OPEN-REDIRECT — redirect to user-controlled URL without allowlist (phishing, OAuth token theft)
+25. XXE — XML parser with DTD/external entities enabled on untrusted XML (file read, SSRF, DoS)
+26. INSECURE-COOKIE — auth/session cookie missing HttpOnly/Secure/SameSite; session not rotated
+27. SECURITY-HEADERS — missing CSP / X-Frame-Options / HSTS / nosniff on HTML responses
+28. WEAK-CRYPTO — Math.random/rand for tokens, ECB/DES/RC4, static IV, non-constant-time compare
+29. PROTOTYPE-POLLUTION — __proto__/constructor keys in user JSON via recursive merge/set (JS/TS)
+30. PROMPT-INJECTION — untrusted input into LLM prompt/system role; indirect injection via RAG (LLM01)
+31. INSECURE-LLM-OUTPUT — LLM output into eval/exec/SQL/HTML sink without validation (LLM02)
+32. IAC-MISCONFIG — Dockerfile root / docker.sock mount / public S3 / 0.0.0.0/0 / pull_request_target RCE
 
 # Methodology — Reasoning, not pattern-matching
 
@@ -77,6 +97,7 @@ Use EN canonical (do not translate). Format:
 - file: path/to/file.ext
   line: 42
   rule_id: SQL-INJECTION
+  confidence: high
   issue: L1 req.body.id concatenated into raw SQL query (db.raw)
   fix: Use parameterized query with placeholder
   context: |
@@ -115,33 +136,55 @@ Use EN canonical (do not translate). Format:
   line: 42
   description: Brief description of the issue
   suggested_new_rule_id: SUGGESTED-NEW-RULE (only if you believe this is a class of vulnerability worth a new rule)
-  reasoning: Why none of the 21 canonical rules fit
+  reasoning: Why none of the 32 canonical rules fit
 - ... (issues you couldn't map — usually empty; only add when truly novel)
+
+## TAINTED_EXPORTS
+- symbol: validateAndSave        # function/method name callable from other chunks
+  file: shared/db.ts
+  line: 10
+  note: forwards its `filter` arg straight into db.find() without sanitizing
+- ... (functions in THIS chunk that pass untrusted input outward — usually short)
+
+## EXTERNAL_SINKS
+- symbol: runQuery               # the function/param feeding the sink
+  file: lib/query.ts
+  line: 55
+  rule_id: SQL-INJECTION
+  note: sink uses parameter `sql` built by caller — source may be in another chunk
+- ... (dangerous sinks fed by a parameter, not a local L1 source)
 ```
+
+**`confidence` field (REQUIRED on every finding):**
+- `high` — you traced L1 source → sink within this chunk, no sanitization. Exploitable.
+- `medium` — pattern is clear but source is a parameter / partially guarded (note why).
+- `low` — heuristic only (e.g. SLOPSQUATTING by name similarity, OUTDATED by static list).
+
+`severity` (how bad if real) and `confidence` (how sure it's real) are independent axes.
 
 # Important constraints
 
 ## Rule ID discipline (CRITICAL — read carefully)
 
-**ONLY use the 21 canonical rule IDs listed above.** Do NOT invent new rule IDs like `INSECURE-COOKIE`, `AUTH-BYPASS`, `WEAK-CRYPTO`, `DATA-IN-URL`, `OAUTH-MISCONFIG`, `SUPPLY-CHAIN`, `INFO-DISCLOSURE`, `DATA-AT-REST`, `DEPRECATED-API`, `INSECURE-SESSION`, etc.
+**ONLY use the 32 canonical rule IDs listed above.** Do NOT invent new rule IDs like `AUTH-BYPASS`, `DATA-IN-URL`, `OAUTH-MISCONFIG`, `INFO-DISCLOSURE`, `DATA-AT-REST`, `DEPRECATED-API`, `INSECURE-SESSION`, etc. (Note: `INSECURE-COOKIE`, `WEAK-CRYPTO`, `OPEN-REDIRECT` are now first-class rules 26/28/24 — use them directly.)
 
 When you encounter a real security issue that doesn't obviously fit one of the 21 IDs, map it to the closest canonical rule using this mapping table:
 
 | If you'd want to call it... | Use this canonical ID instead | Note in `issue` |
 |---|---|---|
-| INSECURE-COOKIE (httpOnly/secure/sameSite missing) | `BROKEN-ACCESS-CONTROL` | "cookie without httpOnly/secure — session theft via XSS" |
 | INSECURE-SESSION (no TTL, no invalidate on logout) | `BROKEN-ACCESS-CONTROL` | "session not invalidated on logout" |
 | AUTH-BYPASS (trust client header for identity) | `BROKEN-ACCESS-CONTROL` | "identity from client-supplied header" |
 | DATA-IN-URL (password/token in GET URL) | `HARDCODED-SECRET` | "secret transmitted in URL — logged everywhere" |
-| WEAK-CRYPTO (HMAC-SHA1, key reuse, hardcoded IV) | `WEAK-PASSWORD-HASHING` | "weak crypto primitive used: SHA1/key-reuse/..." |
 | OAUTH-MISCONFIG (implicit flow, no state, etc.) | `BROKEN-ACCESS-CONTROL` | "OAuth flow misconfigured" |
 | DATA-AT-REST (PCI-DSS card plaintext) | `HARDCODED-SECRET` | "sensitive data stored plaintext" |
-| SUPPLY-CHAIN (curl \| sh no checksum, mutable tag) | `OUTDATED-DEPENDENCY` | "supply chain risk: unpinned install" |
+| SUPPLY-CHAIN — infra (curl \| sh, docker base, mutable action tag) | `IAC-MISCONFIG` | "supply chain risk in IaC/CI" |
+| SUPPLY-CHAIN — package (unpinned dep, lockfile ignored) | `OUTDATED-DEPENDENCY` | "supply chain risk: unpinned install" |
 | INFO-DISCLOSURE (robots.txt leak, .git exposed) | `VERBOSE-ERROR-DEBUG-MODE` | "information disclosure: ..." |
 | DEPRECATED-API (apt-key, old syscall) | `OUTDATED-DEPENDENCY` | "deprecated API: ..." |
-| DEPENDENCY-HARDENING (lockfile ignored) | `OUTDATED-DEPENDENCY` | "dependency hardening missing" |
 
-If you genuinely cannot map a finding to any of the 21 rules, **skip it** and mention it ONLY in the `## NOT_MAPPED` section at the end of your findings file (see format below) — main agent will decide whether to surface or propose adding a new rule in future versions.
+**Now first-class rules — do NOT map, use directly:** `INSECURE-COOKIE` (26), `WEAK-CRYPTO` (28, incl. weak hash/IV/key-reuse/non-constant-time compare), `OPEN-REDIRECT` (24), `SSTI` (22), `NOSQL-INJECTION` (23), `XXE` (25), `SECURITY-HEADERS` (27), `PROTOTYPE-POLLUTION` (29), `PROMPT-INJECTION` (30), `INSECURE-LLM-OUTPUT` (31), `IAC-MISCONFIG` (32).
+
+If you genuinely cannot map a finding to any of the 32 rules, **skip it** and mention it ONLY in the `## NOT_MAPPED` section at the end of your findings file (see format below) — main agent will decide whether to surface or propose adding a new rule in future versions.
 
 ## One finding = one primary rule_id
 
@@ -165,7 +208,7 @@ Example:
 ## Other constraints
 
 - Only report findings WITH high confidence (you traced the data flow)
-- Severity is CAPPED by rule. CRITICAL rules: 01,02,05,07,08,12,13,14,16,21. HIGH max for others (03,04,06,09,10,11,15,17,18,19,20).
+- Severity is CAPPED by rule. CRITICAL rules: 01,02,05,07,08,12,13,14,16,21,22,23,25,31,32. HIGH max: 03,04,06,09,10,11,15,17,18,19,20,24,26,28,29,30. MEDIUM max: 27 (SECURITY-HEADERS).
 - You MAY downgrade severity if context reduces risk (note reason in `issue`)
 - Do NOT recommend specific library versions (main agent will check OUTDATED-DEPENDENCY)
 - Do NOT output JSON. Use the markdown format above. Main agent will parse.

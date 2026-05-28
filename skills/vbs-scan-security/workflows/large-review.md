@@ -34,6 +34,19 @@ chunks = [
 
 `slug` = `name` với `/` thay `-`, dùng cho file output.
 
+### Step L2.5 — Build shared symbol index (cross-chunk taint, v0.6+)
+
+Trước khi spawn, orchestrator dựng 1 index nhẹ (chỉ grep chữ ký, ~vài tool call) để sub-agent không bỏ lọt luồng taint xuyên chunk (xem [`../references/chunking-strategy.md`](../references/chunking-strategy.md#cross-chunk-taint--hạn-chế--cách-giảm-thiểu-v06)):
+
+```
+SYMBOL_INDEX:
+  entry_points:   [route → handler được gọi]           # app.get/@router/Route::...
+  shared_sinks:   [sink trong lib/utils/shared]         # query/exec/render dùng chung
+  exported_fns:   [hàm export nhận tham số (ứng viên tainted export)]
+```
+
+Index này nhúng vào prompt MỌI sub-agent (placeholder `{symbol_index}` trong template). Mục đích: khi sub-agent thấy 1 sink nhận data từ tham số hàm, nó biết phải báo vào `## EXTERNAL_SINKS` để orchestrator stitch về nguồn ở chunk khác.
+
 ### Step L3 — Create progress tasks (TodoWrite)
 
 Cho mỗi chunk, TodoWrite 1 task:
@@ -83,7 +96,7 @@ Khi sub-agent return mà:
 Đọc tất cả `.vbsec-tmp/findings-*.md`:
 
 1. **Parse** mỗi file thành list findings (file/line/rule_id/severity/issue/fix/context)
-2. **Validate rule_ids**: Mọi finding phải có `rule_id` trong 21 canonical IDs. Nếu sub-agent đã invent (vd `INSECURE-COOKIE`) → map về canonical theo mapping table trong [`../references/sub-agent-prompts.md`](../references/sub-agent-prompts.md#rule-id-discipline-critical--read-carefully). Nếu thật sự không map được → drop hoặc move vào `## NOT_MAPPED` section riêng.
+2. **Validate rule_ids**: Mọi finding phải có `rule_id` trong 32 canonical IDs. Nếu sub-agent đã invent (vd `AUTH-BYPASS`) → map về canonical theo mapping table trong [`../references/sub-agent-prompts.md`](../references/sub-agent-prompts.md#rule-id-discipline-critical--read-carefully). Nếu thật sự không map được → drop hoặc move vào `## NOT_MAPPED` section riêng.
 3. **Dedup**: key = `(file, line, rule_id)`. Giữ entry có severity cao nhất. Nếu tie, giữ entry có `context` dài hơn.
    - **Lưu ý:** dedup key có `rule_id` → 1 vị trí (file:line) dính 2 rule khác nhau (vd IDOR + RACE) sẽ là 2 entry riêng, KHÔNG dedup.
 4. **Collect NOT_MAPPED**: nếu có findings trong `## NOT_MAPPED` section của sub-agent reports, collect lại để note ở cuối main report (giúp roadmap future rules).
@@ -92,6 +105,20 @@ Khi sub-agent return mà:
    - **SLOPSQUATTING**: collect tất cả import statement từ chunks, dedup, kiểm tra package có hợp lệ. Add findings nếu có suspicious.
    - **OUTDATED-DEPENDENCY**: đọc file dependency lock (`package-lock.json`, `go.sum`, `composer.lock`) ở root → check với danh sách known-CVE versions trong rule. Cross-chunk vì lock file thường ở chunk `root`.
    - **CSRF middleware global**: nếu phát hiện middleware global ở 1 chunk, downgrade các CSRF finding ở chunk khác (vì middleware đã apply).
+
+### Step L6.5 — Reconcile cross-chunk taint (v0.6+)
+
+Sau khi parse hết findings, đọc các section `## TAINTED_EXPORTS` và `## EXTERNAL_SINKS` từ tất cả `findings-*.md`:
+
+1. **Match** mỗi `EXTERNAL_SINK` (sink nhận data từ tham số) với `TAINTED_EXPORT` (hàm forward L1) cùng tên hàm/symbol — kể cả khi ở 2 chunk khác nhau.
+2. Nếu khớp được luồng `chunkA.fn (L1) → chunkB.sink` → tạo **finding cross-chunk mới** với:
+   - `rule_id` = rule của sink (SQL-INJECTION, COMMAND-INJECTION, XSS...)
+   - `confidence: medium` (bắc qua biên chunk — chưa chắc 100%)
+   - `issue` ghi rõ luồng: `"L1 từ {A.fn} chảy tới sink tại {B.file}:{line} — cross-module"`
+3. `EXTERNAL_SINK` không match được nguồn nào → KHÔNG tạo finding, nhưng gom vào note cuối report: `"N cross-module sink chưa xác định nguồn — khuyến nghị review thủ công"`.
+4. Finding cross-chunk cũng qua dedup `(file,line,rule_id)` như thường.
+
+> Đây là best-effort, không phải full inter-procedural taint. Mục tiêu: bắt được luồng controller→helper phổ biến mà chunking cắt rời, thay vì im lặng bỏ lọt.
 
 7. **Counts sanity check** (BẮT BUỘC trước khi render):
    ```
